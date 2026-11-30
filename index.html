@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>인천바람 비서실</title>
+  <meta name="description" content="인천바람 비서실 — 오늘의 운영 현황을 한 화면에서." />
+  <meta name="theme-color" content="#F7F5EF" />
+  <meta name="color-scheme" content="light" />
+
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="인천바람 비서실" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="assets/icon-192.png" alt="" width="36" height="36" />
+        <div class="brand-text">
+          <h1>인천바람 비서실</h1>
+          <p id="today-label">오늘의 운영 현황</p>
+        </div>
+      </div>
+      <button class="live" id="live" type="button" aria-label="현황 새로고침">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="live-text">LIVE</span>
+      </button>
+    </header>
+
+    <main id="main">
+      <!-- 홈 -->
+      <section class="view" id="view-home" aria-label="홈">
+        <div class="hero">
+          <img class="hero-img" src="assets/banner.png" alt="책상 앞에서 일하는 인천바람" />
+          <div class="hero-veil" aria-hidden="true"></div>
+          <div class="bubble">
+            <p id="greeting">오늘의 현황을 불러오는 중이에요…</p>
+          </div>
+          <span class="hero-tag">오늘의 비서실</span>
+        </div>
+
+        <div class="kpi" id="kpi" aria-label="오늘 요약"></div>
+
+        <div class="section-head">
+          <h2>채널 현황</h2>
+          <span>탭하면 상세</span>
+        </div>
+        <div class="channels" id="channels"></div>
+      </section>
+
+      <!-- 일정 -->
+      <section class="view" id="view-schedule" aria-label="일정" hidden>
+        <div class="section-head">
+          <h2>오늘 일정</h2>
+          <span id="timeline-count"></span>
+        </div>
+        <ol class="timeline" id="timeline"></ol>
+
+        <div class="section-head">
+          <h2>다가오는 마감</h2>
+          <span>발표·리뷰 기한</span>
+        </div>
+        <div class="upcoming" id="upcoming"></div>
+      </section>
+
+      <!-- 체크 -->
+      <section class="view" id="view-check" aria-label="체크" hidden>
+        <div class="section-head">
+          <h2>오늘의 루틴</h2>
+          <span id="routine-rate"></span>
+        </div>
+        <div class="routines" id="routines"></div>
+
+        <div class="section-head">
+          <h2>수익 현황</h2>
+          <span id="revenue-asof"></span>
+        </div>
+        <div class="revenue" id="revenue"></div>
+
+        <div class="section-head">
+          <h2>확인 대기</h2>
+          <span id="pending-count"></span>
+        </div>
+        <div class="pending" id="pending"></div>
+
+        <p class="privacy">개인정보 없이 운영 수치만 담은 공개 대시보드입니다.</p>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="주요 화면">
+      <button class="tab is-active" type="button" data-view="home" aria-selected="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span>홈</span>
+      </button>
+      <button class="tab" type="button" data-view="schedule" aria-selected="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M3.5 9.5h17M5 6h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 21H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 6z"/></svg>
+        <span>일정</span>
+      </button>
+      <button class="tab" type="button" data-view="check" aria-selected="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.2V12a8 8 0 1 1-4.7-7.3"/><path d="m8.5 11.5 3 3L20 6"/></svg>
+        <span>체크</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+  <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <button class="sheet-close" id="sheet-close" type="button" aria-label="닫기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="sheet-body" id="sheet-body"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
