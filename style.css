@@ -209,7 +209,7 @@ main {
   top: 14px;
   left: 14px;
   right: 14px;
-  max-width: 300px;
+  max-width: 286px;
   padding: 11px 14px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.96);
@@ -469,7 +469,6 @@ main {
   background: linear-gradient(180deg, var(--line), var(--line));
   border-radius: 2px;
 }
-
 .tl {
   position: relative;
   margin-bottom: 9px;
@@ -491,7 +490,7 @@ main {
 
 .tl-dot {
   position: absolute;
-  left: -15px;
+  left: -19px;
   top: 12px;
   display: grid;
   place-items: center;
@@ -610,7 +609,7 @@ main {
 .now-marker::after {
   content: "";
   position: absolute;
-  left: -9px;
+  left: -14px;
   top: 9px;
   width: 10px;
   height: 10px;

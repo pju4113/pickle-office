@@ -479,9 +479,17 @@ def collect():
                      "note": "일일 상한" if jjim_today >= BLOG_DAILY_CAP else "진행 중"})
     routines.append({"name": "서로이웃 신청", "done": neighbor_done, "total": neighbor_cap, "note": "5회 × 2명"})
     routines.append({"name": "블로그 8시간 3슬롯", "done": blog_done, "total": 3, "note": "02 · 10 · 18시"})
+    checkin_done = sum(1 for v in (np_point, mm_point, lp_minutes) if v is not None)
+    routines.append({
+        "name": "출석·포인트 적립", "done": checkin_done, "total": 3,
+        "note": clean_text("네이버페이 %s원 · 모두모여 %sP · 라이프집 %s미닛" % (
+            f"+{np_point}" if np_point is not None else "-",
+            f"+{mm_point}" if mm_point is not None else "-",
+            lp_minutes if lp_minutes is not None else "-")),
+    })
     if c_written is not None and c_left is not None:
-        routines.append({"name": "쿠팡 리뷰 작성", "done": c_written, "total": c_written + c_left,
-                         "note": f"남은 {c_left}건 · 17:04 다음 회차"})
+        routines.append({"name": "쿠팡 리뷰 누적", "done": c_written, "total": c_written + c_left,
+                         "note": f"오늘 {coupang_today}건 · 남은 {c_left}건 · 17:04 다음 회차"})
     routines.append({"name": "쓰레드 추천 댓글", "done": th_done, "total": th_cap, "note": "하루 상한 4건"})
     routines.append({"name": "11월 클립 챌린지", "done": 4, "total": 4, "note": "4주 완주 · 확정 14,000원"})
 
@@ -511,12 +519,19 @@ def collect():
             platforms.append({
                 "label": label,
                 "value": (p.get("month_revenue") or 0),
-                "note": clean_text(f"{unit}{extra}"),
+                "note": clean_text(p.get("sub") or f"{unit}{extra}"),
             })
     platform_pending = []
+    short_states = {
+        "naver_adpost": "재검수 12/01 09:00",
+        "google_adsense": "사이트 검토 중",
+        "impact": "로그인 미확립 · 수치 미확인",
+        "clip_challenge_reward": "확정 14,000원 · 12월 말 지급",
+    }
     for key, p in (latest.get("pending") or {}).items():
         if isinstance(p, dict) and p.get("label"):
-            platform_pending.append({"label": p["label"], "state": clean_text(str(p.get("state", "")))})
+            state = short_states.get(key) or clean_text(str(p.get("state", "")))[:40]
+            platform_pending.append({"label": p["label"], "state": state})
 
     # 채널 카드
     insta_next_slot = next((t["time"] for t in timeline if t["title"] == "인스타 릴스" and t["state"] == "upcoming"), None) or insta_next
@@ -645,10 +660,10 @@ def collect():
     else:
         greeting = "오늘 예정된 작업을 모두 마쳤어요. 편히 쉬세요!"
 
+    weekday = "월화수목금토일"[now.weekday()]
     status = {
         "generated_at": now.isoformat(timespec="seconds"),
-        "date_label": now.strftime("%Y-%m-%d (%a)").replace("Mon", "월").replace("Tue", "화").replace(
-            "Wed", "수").replace("Thu", "목").replace("Fri", "금").replace("Sat", "토").replace("Sun", "일"),
+        "date_label": f"{now.month}월 {now.day}일 ({weekday})",
         "live": now.strftime("%m.%d %H:%M"),
         "greeting": greeting,
         "kpis": kpis,
@@ -697,9 +712,24 @@ def commit_and_push(stamp: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-push", action="store_true", help="status.json만 쓰고 커밋·푸시하지 않음")
+    ap.add_argument("--force", action="store_true", help="데이터가 같아도 다시 쓰고 커밋")
     args = ap.parse_args()
 
     status = collect()
+
+    # 생성 시각만 달라진 경우는 파일을 그대로 둔다(불필요한 커밋·푸시 방지)
+    if STATUS.exists() and not args.force:
+        try:
+            prev = json.loads(STATUS.read_text(encoding="utf-8"))
+            volatile = ("generated_at", "live")
+            a = {k: v for k, v in status.items() if k not in volatile}
+            b = {k: v for k, v in prev.items() if k not in volatile}
+            if a == b:
+                print(f"status.json 변경 없음 — 생성 생략 ({status['live']})")
+                return 0
+        except Exception:
+            pass
+
     STATUS.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"status.json 생성: {STATUS}  ({status['generated_at']})")
     print(f"  채널 {len(status['channels'])} · 타임라인 {len(status['timeline'])} · 대기 {len(status['pending'])}")

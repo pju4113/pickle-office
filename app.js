@@ -22,6 +22,7 @@
   function render(data) {
     state.data = data;
     $("live-text").textContent = `LIVE · ${data.live}`;
+    $("hero-tag").textContent = `${data.live} 기준`;
     $("today-label").textContent = `${data.date_label || "오늘"} · 운영 현황`;
     $("greeting").textContent = data.greeting || "오늘도 잘 돌아가고 있어요.";
 
