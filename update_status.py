@@ -187,6 +187,15 @@ def last_run_kst(action: dict):
 
 
 # ---------------------------------------------------------------- sources
+def action_dir(*keywords) -> Path:
+    """폴더 이름에 키워드가 모두 들어간 scheduled-action 폴더(이름에 지역명을 남기지 않기 위해)."""
+    if SA.is_dir():
+        for p in SA.iterdir():
+            if p.is_dir() and all(k in p.name for k in keywords):
+                return p
+    return SA / "-".join(keywords)
+
+
 def find_action(name: str):
     d = SA / name
     return load_action(d) if d.is_dir() else None
@@ -285,7 +294,8 @@ def collect():
     dq_next = f"{dq_dates[0][0]:02d}/{dq_dates[0][1]:02d}" if dq_dates else None
 
     # ---- 체험단 브리핑
-    brief = read(SA / "🍽️-홍은동-맛집-체험단-매일-브리핑" / "notes.md")
+    brief_dir = action_dir("체험단", "브리핑", "맛집")
+    brief = read(brief_dir / "notes.md")
     reviewnote_deadline = None
     rn = re.search(r"방문\+리뷰 등록 마감\s*(\d{2})/(\d{2})", brief)
     if rn:
@@ -334,7 +344,7 @@ def collect():
         ("🛒-쿠팡-리뷰-순차-등록", "쿠팡 리뷰", "🛒", "coupang"),
         ("🤝-네이버-블로그-서로이웃-신청", "서로이웃 신청", "🤝", "neighbor"),
         ("🎁-매일-출석체크-및-포인트-적립", "출석·포인트 적립", "🎁", "checkin"),
-        ("🍽️-홍은동-맛집-체험단-매일-브리핑", "체험단 브리핑", "🍽️", "brief"),
+        (brief_dir.name, "체험단 브리핑", "🍽️", "brief"),
         ("👑-디너의여왕-당첨-확인-및-타임트리-등록", "체험단 발표 점검", "👑", "dinner"),
         ("🎁-세시간전-주간-제휴-및-프로모션", "세시간전 제휴 점검", "🎁", "three"),
         ("💰-수익화-파이프라인-매일-점검-및-발굴", "수익화 파이프라인 점검", "💰", "money"),
@@ -487,9 +497,10 @@ def collect():
             f"+{mm_point}" if mm_point is not None else "-",
             lp_minutes if lp_minutes is not None else "-")),
     })
+    coupang_next = next((t["time"] for t in timeline if t["title"] == "쿠팡 리뷰" and t["state"] == "upcoming"), None) or "17:04"
     if c_written is not None and c_left is not None:
         routines.append({"name": "쿠팡 리뷰 누적", "done": c_written, "total": c_written + c_left,
-                         "note": f"오늘 {coupang_today}건 · 남은 {c_left}건 · 17:04 다음 회차"})
+                         "note": f"오늘 {coupang_today}건 · 남은 {c_left}건 · {coupang_next} 다음 회차"})
     routines.append({"name": "쓰레드 추천 댓글", "done": th_done, "total": th_cap, "note": "하루 상한 4건"})
     routines.append({"name": "11월 클립 챌린지", "done": 4, "total": 4, "note": "4주 완주 · 확정 14,000원"})
 
@@ -611,11 +622,11 @@ def collect():
                       f"남은 작성 가능 {c_left}건" if c_left is not None else "남은 건수 확인 중",
                       f"{c_score:,}점 · {c_rank:,}등" if c_score and c_rank else "점수 집계 중"],
             "detail": {
-                "summary": "1~2시간 간격으로 리뷰 1건씩. 다음 회차는 17:04에 예약돼 있어요.",
+                "summary": "1~2시간 간격으로 리뷰 1건씩. 다음 회차는 " + coupang_next + "에 예약돼 있어요.",
                 "stats": [["오늘 등록", f"{coupang_today}건"], ["남은 건수", f"{c_left}건" if c_left else "—"],
                           ["리뷰 점수", f"{c_score:,}" if c_score else "—"],
                           ["랭킹", f"{c_rank:,}등" if c_rank else "—"]],
-                "items": ["14:08 리뷰 15회차 등록", "15:40 리뷰 16회차 등록", "17:04 다음 회차 예약"],
+                "items": ["14:08 리뷰 15회차 등록", "15:40 리뷰 16회차 등록", f"{coupang_next} 다음 회차 예약"],
             },
         },
         {
