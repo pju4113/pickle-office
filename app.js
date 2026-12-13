@@ -18,6 +18,19 @@
     rose: "tone-rose",
   };
 
+  const STATUS_CLASS = {
+    "지급완료": "is-paid",
+    "확정": "is-confirmed",
+    "방문 완료": "is-confirmed",
+    "예정": "is-expected",
+    "검수 대기": "is-review",
+  };
+
+  const mmdd = (d) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ""));
+    return m ? `${Number(m[2])}/${Number(m[3])}` : String(d || "");
+  };
+
   /* ── 렌더 ─────────────────────────────── */
   function render(data) {
     state.data = data;
@@ -38,15 +51,20 @@
 
   function renderKpi(kpis) {
     $("kpi").innerHTML = kpis
-      .map(
-        (k) => `
-        <div class="kpi-cell">
-          <div class="kpi-label">${esc(k.label)}</div>
+      .map((k) => {
+        const isRevenue = String(k.label || "").includes("수익");
+        const body = `
+          <div class="kpi-label">${esc(k.label)}${isRevenue ? `<span class="kpi-chev" aria-hidden="true">›</span>` : ""}</div>
           <div class="kpi-value">${esc(k.value)}<small>${esc(k.unit || "")}</small></div>
-          <div class="kpi-sub">${esc(k.sub || "")}</div>
-        </div>`
-      )
+          <div class="kpi-sub">${esc(k.sub || "")}</div>`;
+        return isRevenue
+          ? `<button class="kpi-cell is-link" type="button" data-action="revenue" aria-label="수익 상세 내역 열기">${body}</button>`
+          : `<div class="kpi-cell">${body}</div>`;
+      })
       .join("");
+
+    const revCard = $("kpi").querySelector('[data-action="revenue"]');
+    if (revCard) revCard.addEventListener("click", () => openRevenueSheet());
   }
 
   function renderChannels(channels) {
@@ -163,12 +181,14 @@
     const month = typeof meal.month === "number" ? meal.month : null;
     const cnt = meal.count || 0;
     strip.hidden = false;
+    strip.setAttribute("aria-label", `식비 ${fmt(total)}원 · 식비 상세 내역 열기`);
     strip.innerHTML = `
       <span class="meal-emoji" aria-hidden="true">🍽️</span>
       <span class="meal-text">
         <strong>식비: ${fmt(total)}원</strong>
         <small>방문 완료 식당 체험단 ${cnt}건 · 이번 달 ${month === null ? "—" : fmt(month) + "원"}</small>
-      </span>`;
+      </span>
+      <span class="strip-more" aria-hidden="true">›</span>`;
   }
 
   function renderRevenue(rev) {
@@ -198,7 +218,6 @@
       ? groups.map((g) => barRow(g.label, g.value)).join("")
       : platforms.map((p) => barRow(p.label, p.value)).join("");
 
-    const STATUS_CLASS = { "지급완료": "is-paid", "확정": "is-confirmed", "방문 완료": "is-confirmed", "예정": "is-expected", "검수 대기": "is-review" };
     const itemRows = items
       .map(
         (it) => `
@@ -257,6 +276,47 @@
   }
 
   /* ── 바텀시트 ─────────────────────────── */
+  let sheetPushed = false;
+
+  function presentSheet(html) {
+    $("sheet-body").innerHTML = html;
+    $("sheet").hidden = false;
+    $("sheet-backdrop").hidden = false;
+    $("sheet").scrollTop = 0;
+    requestAnimationFrame(() => {
+      $("sheet").classList.add("is-open");
+      $("sheet-backdrop").classList.add("is-open");
+    });
+    document.body.style.overflow = "hidden";
+    $("sheet-close").focus({ preventScroll: true });
+
+    // 뒤로가기(제스처·버튼)로 시트만 닫히도록 히스토리 한 칸 추가
+    if (!sheetPushed) {
+      try {
+        history.pushState({ officeSheet: true }, "");
+        sheetPushed = true;
+      } catch (e) {
+        sheetPushed = false;
+      }
+    }
+  }
+
+  function hideSheet(goBack) {
+    const wasOpen = $("sheet").classList.contains("is-open");
+    $("sheet").classList.remove("is-open");
+    $("sheet-backdrop").classList.remove("is-open");
+    document.body.style.overflow = "";
+    setTimeout(() => {
+      $("sheet").hidden = true;
+      $("sheet-backdrop").hidden = true;
+    }, 280);
+
+    if (sheetPushed) {
+      sheetPushed = false;
+      if (goBack && wasOpen) history.back();
+    }
+  }
+
   function openSheet(ch) {
     const d = ch.detail || {};
     const stats = (d.stats || [])
@@ -266,7 +326,7 @@
       .join("");
     const list = (d.items || []).map((i) => `<li>${esc(i)}</li>`).join("");
 
-    $("sheet-body").innerHTML = `
+    presentSheet(`
       <div class="sheet-head">
         <span class="sheet-emoji" aria-hidden="true">${esc(ch.emoji || "•")}</span>
         <div>
@@ -278,26 +338,199 @@
       ${stats ? `<div class="sheet-stats">${stats}</div>` : ""}
       ${list ? `<ul class="sheet-list">${list}</ul>` : ""}
       <div class="sheet-foot">status.json · ${esc(state.data?.live || "")}</div>
-    `;
-
-    $("sheet").hidden = false;
-    $("sheet-backdrop").hidden = false;
-    requestAnimationFrame(() => {
-      $("sheet").classList.add("is-open");
-      $("sheet-backdrop").classList.add("is-open");
-    });
-    document.body.style.overflow = "hidden";
-    $("sheet-close").focus({ preventScroll: true });
+    `);
   }
 
-  function closeSheet() {
-    $("sheet").classList.remove("is-open");
-    $("sheet-backdrop").classList.remove("is-open");
-    document.body.style.overflow = "";
+  /* ── 수익 상세 시트 ───────────────────── */
+  function sheetLine(label, value, noteHtml, statusHtml) {
+    return `
+      <div class="rv-line">
+        <div class="rv-line-top">
+          <span class="rv-line-label">${esc(label)}</span>
+          <span class="rv-line-value">${value}</span>
+        </div>
+        ${noteHtml || statusHtml ? `<p class="rv-line-note">${statusHtml || ""}${noteHtml ? `<span>${esc(noteHtml)}</span>` : ""}</p>` : ""}
+      </div>`;
+  }
+
+  function openRevenueSheet(opts = {}) {
+    const rev = state.data?.revenue || {};
+    const groups = rev.groups || [];
+    const items = rev.items || [];
+    const platforms = rev.platforms || [];
+    const meal = rev.meal || {};
+    const mealItems = Array.isArray(meal.items) ? meal.items : [];
+
+    const total = typeof rev.total === "number" ? rev.total : typeof rev.month_total === "number" ? rev.month_total : null;
+    const month = typeof rev.month_total === "number" ? rev.month_total : null;
+    const today = typeof rev.today_total === "number" ? rev.today_total : null;
+    const mealTotal = typeof meal.total === "number" ? meal.total : null;
+    const mealMonth = typeof meal.month === "number" ? meal.month : null;
+
+    const max = Math.max(1, ...groups.map((g) => Number(g.value) || 0));
+    const bars = groups
+      .map((g) => {
+        const v = Number(g.value) || 0;
+        const w = v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 1.5;
+        return `
+        <div class="rev-row">
+          <span class="rev-label">${esc(g.label)}</span>
+          <span class="rev-track"><span class="rev-bar" style="width:${w}%"></span></span>
+          <span class="rev-value ${v > 0 ? "has" : ""}">${v > 0 ? fmt(v) + "원" : "0원"}</span>
+        </div>`;
+      })
+      .join("");
+
+    // 건별 내역 — kind 별로 묶어서
+    const KIND_ORDER = ["cash", "point", "voucher", "usage", "meal"];
+    const byKind = {};
+    items.forEach((it) => {
+      const k = it.kind || "cash";
+      (byKind[k] = byKind[k] || []).push(it);
+    });
+    const groupOf = (k) => groups.find((g) => g.key === k);
+
+    const sections = KIND_ORDER.filter((k) => k !== "meal" && (byKind[k] || []).length)
+      .map((k) => {
+        const g = groupOf(k);
+        const sum = byKind[k].reduce((a, b) => a + (Number(b.value) || 0), 0);
+        const rows = byKind[k]
+          .map((it) => {
+            const v = Number(it.value) || 0;
+            const badge = it.status
+              ? `<span class="rev-item-status ${STATUS_CLASS[it.status] || ""}">${esc(it.status)}</span>`
+              : "";
+            return sheetLine(it.label, v > 0 ? fmt(v) + "원" : "—", it.note || "", badge);
+          })
+          .join("");
+        return `
+        <div class="rv-sec" data-rv-sec="${k}">
+          <div class="rv-sec-head">
+            <span>${esc(g?.label || k)} <em>${byKind[k].length}건</em></span>
+            <strong>${fmt(g?.value ?? sum)}원</strong>
+          </div>
+          ${rows}
+        </div>`;
+      });
+
+    // 식비 — 방문 완료 식당 체험단
+    const mealRowsSrc = mealItems.length ? mealItems : byKind.meal || [];
+    if (mealTotal !== null || mealRowsSrc.length) {
+      const rows = mealRowsSrc
+        .map((m) => {
+          const meta = [mmdd(m.date), m.platform, m.detail].filter(Boolean).join(" · ");
+          return sheetLine(m.name || m.label || "", typeof m.value === "number" ? fmt(m.value) + "원" : "", meta, "");
+        })
+        .join("");
+      sections.push(`
+        <div class="rv-sec is-meal" data-rv-sec="meal">
+          <div class="rv-sec-head">
+            <span>식비(식당 체험단) <em>${fmt(meal.count ?? mealRowsSrc.length)}건</em></span>
+            <strong>${mealTotal === null ? "—" : fmt(mealTotal) + "원"}</strong>
+          </div>
+          <p class="rv-sec-note">방문을 마친 식사권 금액만 합산 · 이번 달 ${mealMonth === null ? "—" : fmt(mealMonth) + "원"}</p>
+          ${rows}
+        </div>`);
+    }
+
+    // 채널별 실적
+    const platformSec = platforms.length
+      ? `<div class="rv-sec" data-rv-sec="platforms">
+          <div class="rv-sec-head"><span>채널별 실적 <em>${platforms.length}곳</em></span></div>
+          ${platforms
+            .map((p) => {
+              const v = Number(p.value) || 0;
+              return sheetLine(p.label, v > 0 ? fmt(v) + "원" : "0원", p.note || "", "");
+            })
+            .join("")}
+        </div>`
+      : "";
+
+    // 아직 집계 전
+    const pendSec = (rev.pending || []).length
+      ? `<div class="rv-sec">
+          <div class="rv-sec-head"><span>아직 집계 전</span></div>
+          ${(rev.pending || [])
+            .map((p) => `<div class="rv-pend"><b>${esc(p.label)}</b><span>${esc(p.state)}</span></div>`)
+            .join("")}
+        </div>`
+      : "";
+
+    presentSheet(`
+      <div class="sheet-head">
+        <span class="sheet-emoji rv-emoji" aria-hidden="true">💰</span>
+        <div>
+          <h3 id="sheet-title">수익 상세</h3>
+          <div class="sheet-sub">${esc(rev.as_of || state.data?.live || "")} 기준 · 피클을 거쳐 들어온 수익 전체</div>
+        </div>
+      </div>
+
+      <div class="rv-hero">
+        <span class="rv-hero-label">전체 누적</span>
+        <div class="rv-hero-value">${total === null ? "—" : fmt(total)}<small>원</small></div>
+        <p class="rv-hero-sub">현금·포인트·상품권·식비 포함</p>
+      </div>
+
+      <div class="rv-3up">
+        <div class="rv-cell"><span>이번 달</span><strong>${month === null ? "—" : fmt(month)}<small>원</small></strong></div>
+        <div class="rv-cell"><span>오늘</span><strong>${today === null ? "—" : fmt(today)}<small>원</small></strong></div>
+        ${
+          mealTotal === null
+            ? ""
+            : `<button class="rv-cell is-meal" type="button" data-rv-jump="meal">
+                <span>식비 · ${fmt(meal.count || 0)}건</span>
+                <strong>${fmt(mealTotal)}<small>원</small></strong>
+                <em>내역 ›</em>
+              </button>`
+        }
+      </div>
+
+      ${groups.length ? `<div class="rv-block"><div class="rv-block-head">구분별</div>${bars}</div>` : ""}
+      ${sections.join("")}
+      ${platformSec}
+      ${pendSec}
+      <button class="rv-more" type="button" data-rv-go="check">체크 탭 수익 현황에서 전체 보기 →</button>
+      <div class="sheet-foot">status.json · ${esc(state.data?.live || "")}</div>
+    `);
+
+    const sheet = $("sheet");
+    sheet.querySelectorAll("[data-rv-jump], [data-rv-go]").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (el.dataset.rvGo === "check") {
+          goToRevenue();
+          return;
+        }
+        const target = sheet.querySelector(`[data-rv-sec="${el.dataset.rvJump}"]`);
+        if (target) scrollInsideSheet(target);
+      });
+    });
+
+    if (opts.focus === "meal") {
+      const target = sheet.querySelector('[data-rv-sec="meal"]');
+      if (target) setTimeout(() => scrollInsideSheet(target, true), 340);
+    }
+  }
+
+  function scrollInsideSheet(el, flash) {
+    const sheet = $("sheet");
+    const top = el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop - 14;
+    sheet.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    if (flash) {
+      el.classList.remove("is-flash");
+      void el.offsetWidth;
+      el.classList.add("is-flash");
+    }
+  }
+
+  function goToRevenue() {
+    hideSheet(true);
+    switchView("check");
     setTimeout(() => {
-      $("sheet").hidden = true;
-      $("sheet-backdrop").hidden = true;
-    }, 280);
+      const target = $("revenue");
+      if (!target) return;
+      const y = target.getBoundingClientRect().top + window.scrollY - 12;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    }, 360);
   }
 
   /* ── 탭 ───────────────────────────────── */
@@ -353,10 +586,14 @@
     t.addEventListener("click", () => switchView(t.dataset.view));
   });
   $("live").addEventListener("click", load);
-  $("sheet-close").addEventListener("click", closeSheet);
-  $("sheet-backdrop").addEventListener("click", closeSheet);
+  $("meal-strip").addEventListener("click", () => openRevenueSheet({ focus: "meal" }));
+  $("sheet-close").addEventListener("click", () => hideSheet(true));
+  $("sheet-backdrop").addEventListener("click", () => hideSheet(true));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && $("sheet").classList.contains("is-open")) closeSheet();
+    if (e.key === "Escape" && $("sheet").classList.contains("is-open")) hideSheet(true);
+  });
+  window.addEventListener("popstate", () => {
+    if ($("sheet").classList.contains("is-open")) hideSheet(false);
   });
 
   load();
