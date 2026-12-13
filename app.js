@@ -512,7 +512,9 @@
 
   function scrollInsideSheet(el, flash) {
     const box = $("sheet-scroll");
-    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 14;
+    const head = $("sheet-body").querySelector(".sheet-head");
+    const off = head ? head.offsetHeight + 8 : 16;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - off;
     box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     if (flash) {
       el.classList.remove("is-flash");
