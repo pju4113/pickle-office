@@ -282,7 +282,7 @@
     $("sheet-body").innerHTML = html;
     $("sheet").hidden = false;
     $("sheet-backdrop").hidden = false;
-    $("sheet").scrollTop = 0;
+    $("sheet-scroll").scrollTop = 0;
     requestAnimationFrame(() => {
       $("sheet").classList.add("is-open");
       $("sheet-backdrop").classList.add("is-open");
@@ -511,9 +511,9 @@
   }
 
   function scrollInsideSheet(el, flash) {
-    const sheet = $("sheet");
-    const top = el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop - 14;
-    sheet.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    const box = $("sheet-scroll");
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 14;
+    box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     if (flash) {
       el.classList.remove("is-flash");
       void el.offsetWidth;

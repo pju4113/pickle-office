@@ -1144,16 +1144,27 @@ main {
   left: 50%;
   bottom: 0;
   z-index: 41;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 480px;
   max-height: 84dvh;
-  overflow-y: auto;
+  overflow: hidden;
   transform: translate(-50%, 100%);
-  padding: 8px 18px calc(22px + var(--safe));
+  padding: 8px 0 calc(14px + var(--safe));
   background: #fffdf8;
   border-radius: 24px 24px 0 0;
   box-shadow: 0 -14px 40px rgba(24, 26, 34, 0.22);
   transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 0 18px 8px;
 }
 
 .sheet.is-open {
