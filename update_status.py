@@ -35,8 +35,8 @@ SA = ROOT / "scheduled-actions"
 REVENUE_LOG = ROOT / "revenue_dashboard" / "revenue_log.json"
 STATUS = HERE / "status.json"
 
-BLOG_DAILY_CAP = 45      # 품앗이 일일 상한(action.md)
-NEIGHBOR_DAILY_CAP = 10  # 서로이웃 일일 상한(action.md)
+BLOG_DAILY_CAP = 21      # 품앗이 일일 상한(action.md)
+NEIGHBOR_DAILY_CAP = 6  # 서로이웃 일일 상한(action.md)
 
 
 # ---------------------------------------------------------------- helpers
