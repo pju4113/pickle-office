@@ -12,9 +12,23 @@
 | --- | --- |
 | 홈 | 오늘의 인사 한 줄, 4칸 요약(가동 채널·오늘 완료·예약·대기·이번달 수익), 채널 카드 6장 |
 | 일정 | 오늘 슬롯 타임라인(완료·예정·건너뜀)과 다가오는 마감 |
-| 체크 | 루틴 달성률, 플랫폼별 수익, 확인이 필요한 대기 항목 |
+| 체크 | 루틴 달성률, 수익 현황(전체 누적·이번 달·항목별), 확인이 필요한 대기 항목 |
 
 채널 카드를 누르면 상세 요약이 바텀시트로 열립니다.
+
+## 수익 집계 기준
+
+수익은 **피클을 통해 들어온 현금·포인트·상품권·리워드를 모두** 합산합니다. 원본은
+`revenue_dashboard/revenue_log.json`의 `income.items`(항목 원장)이고, `update_status.py`가
+이를 읽어 상단 카드와 체크 탭을 만듭니다.
+
+- `kind`: `cash`(현금·플랫폼) · `point`(포인트) · `voucher`(상품권) · `usage`(현금화 불가한 사용 전용 포인트)
+- `status`: `paid`(지급완료) · `confirmed`(확정) · `expected`(예정) · `review`(검수 대기) · `unverified`(미확인 — 합계 제외)
+- `period`: `YYYY-MM`(그 달의 수익) 또는 `all`(월 구분 없이 쌓인 보유 잔액)
+- `live`: `npay`·`momoyeo`·`lifezip`·`survey`·`survey_voucher` — 해당 액션 `notes.md`의 최신 회차에서 잔액을 다시 읽어 매시간 갱신
+- 상단 "이번달 수익"은 `period`가 이번 달인 항목의 합, 부제의 "누적"은 `paid`+`confirmed`+`expected`+`review` 전체 합입니다.
+- 포인트는 1P=1원으로 환산합니다. 네이버페이로 지급되는 항목(클립 리워드·라이프집 참가상 등)은
+  지급이 확인되면 네이버페이 잔액 항목과 겹치지 않게 원장에서 중복을 정리합니다.
 
 ## 데이터 갱신
 
@@ -32,7 +46,7 @@ python3 update_status.py --no-push  # 생성만
 - `scheduled-actions/*/meta.json` — 마지막 실행·다음 실행 시각
 - `scheduled-actions/*/notes.md` — 작업별 최신 건수·진행률·마감일
 - `scheduled-actions/*/runs/` — 오늘 실행 횟수
-- `revenue_dashboard/revenue_log.json` — 플랫폼별 수익 현황
+- `revenue_dashboard/revenue_log.json` — 플랫폼별 수익 현황과 `income` 항목 원장
 
 ## 공개 저장소 주의
 

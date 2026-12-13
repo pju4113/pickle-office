@@ -220,6 +220,128 @@ def num(value, default=None):
         return default
 
 
+def latest_section(text: str) -> str:
+    """notes.md에서 가장 최근 회차(첫 '## ' 블록)만 잘라낸다.
+    파일 전체를 훑으면 지난 회차 수치(어제 값)를 집어오기 때문에 반드시 이걸 쓴다."""
+    parts = re.split(r"\n(?=##\s)", text or "")
+    return parts[1] if len(parts) > 1 else (text or "")
+
+
+def section_date(section: str):
+    m = re.search(r"(20\d{2})-(\d{2})-(\d{2})", section or "")
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None
+
+
+INCOME_KIND = {
+    "cash": "현금·플랫폼",
+    "point": "포인트",
+    "voucher": "상품권",
+    "usage": "사용 전용 포인트",
+}
+INCOME_STATUS = {
+    "paid": "지급완료",
+    "confirmed": "확정",
+    "expected": "예정",
+    "review": "검수 대기",
+    "unverified": "미확인",
+}
+STATUS_ORDER = ["paid", "confirmed", "review", "expected", "unverified"]
+
+
+def live_balances() -> dict:
+    """포인트·잔액은 각 액션의 최신 회차에서 읽어 매시간 갱신한다(실패하면 기록값 유지)."""
+    out = {}
+    ck = latest_section(read(SA / "🎁-매일-출석체크-및-포인트-적립" / "notes.md"))
+    day = section_date(ck)
+    m = re.search(r"잔액\s*([\d,]+)\s*→\s*([\d,]+)\s*원", ck)
+    if m:
+        out["npay"] = (num(m.group(2)), day)
+    m = re.search(r"모두모여체험단[^\n]{0,80}?([\d,]+)\s*→\s*([\d,]+)\s*P", ck)
+    if m:
+        out["momoyeo"] = (num(m.group(2)), day)
+    m = (re.search(r"보유\s*\*\*([\d,]+)\s*미닛\*\*", ck)
+         or re.search(r"미닛\s*\*\*[\d,]+(?:\([^)]*\))?\s*→\s*([\d,]+)\*\*", ck))
+    if m:
+        out["lifezip"] = (num(m.group(1)), day)
+    sv = latest_section(read(SA / "📋-설문조사-14개-패널-매일-점검" / "notes.md"))
+    sday = section_date(sv)
+    m = (re.search(r"총\s*([\d,]+)\s*P\s*\+\s*티패널\s*([\d,]+)\s*원", sv)
+         or re.search(r"총계[:：]?\s*([\d,]+)\s*P\s*\+\s*티패널\s*([\d,]+)\s*원", sv))
+    if m:
+        out["survey"] = (num(m.group(1)), sday)
+        out["survey_voucher"] = (num(m.group(2)), sday)
+    return out
+
+
+def income_block(today: date) -> dict:
+    """revenue_log.json의 income(항목 원장)을 합산한다.
+    피클을 통해 들어온 현금·포인트·상품권·리워드를 모두 수익으로 본다."""
+    log = read_json(REVENUE_LOG) or {}
+    inc = log.get("income") or {}
+    live = live_balances()
+
+    # 플랫폼 수집 기록(22시 액션)이 이번 달 더 큰 값을 보고했으면 그 값을 쓴다.
+    # (월이 바뀌면 month_revenue가 0으로 리셋되므로, 같은 달일 때만 반영한다)
+    daily = log.get("daily") or {}
+    lk = max(daily) if daily else None
+    if lk and lk.startswith(today.strftime("%Y-%m")):
+        plat = (daily.get(lk) or {}).get("platforms") or {}
+        for pid, key in (("adpost", "naver_adpost"), ("threehours", "three_hours")):
+            v = (plat.get(key) or {}).get("month_revenue")
+            if isinstance(v, int):
+                cur = live.get(pid)
+                live[pid] = (max([v] + ([cur[0]] if cur and cur[0] is not None else [])), lk)
+
+    items = []
+    for raw in inc.get("items", []):
+        it = dict(raw)
+        src = live.get(it.get("live") or "")
+        if src and src[0] is not None:
+            it["amount"] = src[0]
+            it["as_of"] = src[1] or it.get("as_of")
+        items.append(it)
+
+    def amt(it):
+        try:
+            return int(it.get("amount") or 0)
+        except Exception:
+            return 0
+
+    counted = [it for it in items if it.get("status") != "unverified"]
+    month_key = today.strftime("%Y-%m")
+    groups = []
+    for key, label in INCOME_KIND.items():
+        val = sum(amt(it) for it in counted if it.get("kind") == key)
+        if val:
+            groups.append({"key": key, "label": label, "value": val,
+                           "count": sum(1 for it in counted if it.get("kind") == key)})
+
+    rows = []
+    ordered = sorted(
+        counted,
+        key=lambda x: (STATUS_ORDER.index(x.get("status")) if x.get("status") in STATUS_ORDER else 9,
+                       -amt(x)),
+    )
+    for it in ordered:
+        rows.append({
+            "label": it.get("label", ""),
+            "value": amt(it),
+            "kind": it.get("kind", "cash"),
+            "status": INCOME_STATUS.get(it.get("status", ""), ""),
+            "note": clean_text(it.get("detail", "")),
+        })
+
+    return {
+        "total": sum(amt(it) for it in counted),
+        "month_total": sum(amt(it) for it in counted if it.get("period") == month_key),
+        "groups": groups,
+        "items": rows,
+        "count": len(counted),
+        "as_of": max((it.get("as_of") or "") for it in items) if items else None,
+        "policy": inc.get("policy", ""),
+    }
+
+
 def collect():
     now = datetime.now(KST)
     today = now.date()
@@ -266,11 +388,21 @@ def collect():
                                           num(cm.group(3)), num(cm.group(4))) if cm else (None, None, None, None)
     coupang_today = len(re.findall(rf"\|\s*\d+\s*\|\s*{day_tag}\s*\d{{2}}:\d{{2}}\s*\|", coupang))
 
-    # ---- 클립
+    # ---- 클립 (최신 회차만 — 지난 시즌 문구가 남지 않게)
     clip = read(SA / "🎬-네이버-클립-주간-챌린지-기획-및-업로드" / "notes.md")
-    clip_followers = num(pick(r"팔로워\s*\*\*(\d+)\*\*", clip))
-    clip_views = num(pick(r"7일\s*조회수\s*\*\*([\d,]+)\*\*", clip))
-    clip_views = clip_views or num(pick(r"조회수\s*\|\s*\*\*([\d,]+)\*\*", clip))
+    clip_sec = latest_section(clip)
+    cw = re.search(r"(\d{1,2})월\s*(\d)\s*주차\(([^)]*)\)", clip_sec)
+    clip_week_label = f"{cw.group(1)}월 {cw.group(2)}주차" if cw else "이번 주"
+    cv = re.search(r"동영상\s*\*{0,2}(\d+)\s*/\s*(\d+)", clip_sec)
+    cp = re.search(r"게시물\s*\*{0,2}(\d+)\s*/\s*(\d+)", clip_sec)
+    clip_vid = (num(cv.group(1)), num(cv.group(2))) if cv else (0, 3)
+    clip_post = (num(cp.group(1)), num(cp.group(2))) if cp else (0, 5)
+    clip_week1 = bool(re.search(r"1주차\(12/1[^)]*\)\s*\|\s*\*\*완료\*\*", clip_sec)
+                      or "1주차는 **완료**" in clip_sec)
+    fm = re.search(r"콘텐츠\s*/\s*팔로워\s*/\s*팔로잉\s*\|\s*\*\*[\d,]+\s*/\s*([\d,]+)", clip_sec)
+    clip_followers = num(fm.group(1)) if fm else num(pick(r"팔로워\s*(\d+)\s*명", clip_sec))
+    clip_views = (num(pick(r"클립 조회수\s*\*\*([\d,]+)\*\*", clip_sec))
+                  or num(pick(r"7일\s*조회수\s*\*\*([\d,]+)\*\*", clip_sec)))
 
     # ---- 인스타·쓰레드
     insta = read(SA / "🎬-인스타-dotddori-쇼핑-릴스-자동-업로드" / "notes.md")
@@ -279,8 +411,9 @@ def collect():
     insta_next = pick(rf"다음 업로드 가능 시각:\s*{day_tag}\s*(\d{{2}}:\d{{2}})", insta)
 
     threads = read(SA / "🧵-쓰레드-블로그-추천-댓글-자동화" / "notes.md")
-    th = re.search(r"오늘 누적\s*(\d+)/(\d+)건", threads)
-    th_done, th_cap = (num(th.group(1)), num(th.group(2))) if th else (0, 4)
+    th_sec = latest_section(threads)
+    th = re.search(r"오늘\s*(\d+)\s*/\s*(\d+)\s*건", th_sec)
+    th_done, th_cap = (num(th.group(1)), num(th.group(2))) if th else (0, 14)
 
     # ---- 디너의여왕(체험단)
     dq = read(SA / "👑-디너의여왕-당첨-확인-및-타임트리-등록" / "notes.md")
@@ -288,38 +421,61 @@ def collect():
     dq_apply, dq_selected, dq_reviews = (num(d_sd.group(1)), num(d_sd.group(2)), num(d_sd.group(3))) if d_sd else (None, None, None)
     dq_dates = sorted(
         ((int(mm), int(dd), int(left)) for mm, dd, left in
-         re.findall(r"26\.(\d{2})\.(\d{2})\((\d+)일 남음", dq[:4000])),
+         re.findall(r"26\.(\d{2})\.(\d{2})\s*\|\s*\*\*(\d+)일\*\*", dq[:6000])),
         key=lambda x: x[2],
     )
+    if not dq_dates:
+        dq_dates = sorted(
+            ((int(mm), int(dd), int(left)) for mm, dd, left in
+             re.findall(r"26\.(\d{2})\.(\d{2})\((\d+)일 남음\)", dq[:4000])),
+            key=lambda x: x[2],
+        )
     dq_next = f"{dq_dates[0][0]:02d}/{dq_dates[0][1]:02d}" if dq_dates else None
 
     # ---- 체험단 브리핑
     brief_dir = action_dir("체험단", "브리핑", "맛집")
     brief = read(brief_dir / "notes.md")
+    brief_sec = latest_section(brief)
     reviewnote_deadline = None
-    rn = re.search(r"방문\+리뷰 등록 마감\s*(\d{2})/(\d{2})", brief)
+    rn = re.search(r"방문\+리뷰 등록 마감\s*(\d{2})/(\d{2})", brief_sec)
     if rn:
         reviewnote_deadline = f"{rn.group(1)}/{rn.group(2)}"
-    announce = pick(r"발표 일정:\s*\*\*(\d{2}/\d{2})\*\*", brief)
-    kids_deadline = num(pick(r"오늘\(\d{2}/\d{2}\)\s*마감\s*(\d+)건", brief), 0)
-    has_candidates = "오늘 원문 확인 후보" in brief
+    announce = pick(r"발표 일정:\s*\*\*(\d{2}/\d{2})\*\*", brief_sec)
+    kids_deadline = num(pick(r"오늘\(\d{2}/\d{2}\)\s*마감\s*(\d+)건", brief_sec), 0)
+    has_candidates = "오늘 원문 확인 후보" in brief_sec
 
-    # ---- 출석체크
+    # 체험단 플랫폼별 선정·신청(최신 브리핑)
+    dq_sel_b = num(pick(r"디너의여왕\*\*:\s*선정\s*(\d+)건", brief_sec))
+    dq_app_b = num(pick(r"디너의여왕\*\*:[^\n]*?신청\s*(\d+)건", brief_sec))
+    gn_sel = num(pick(r"강남맛집\*\*:\s*선정\s*(\d+)", brief_sec), 0)
+    rn_sel = num(pick(r"리뷰노트\*\*:\s*선정\s*(\d+)", brief_sec), 0)
+    cloud_app = num(pick(r"클라우드리뷰\*\*:\s*신청\s*(\d+)", brief_sec), 0)
+    me = re.search(r"([^\s·—]+?)\((\d{1,2}/\d{1,2})\s*D-\d+\)", brief_sec)
+    exp_next_name, exp_next_date = (me.group(1), me.group(2)) if me else (None, None)
+    dq_sel_n = dq_sel_b if dq_sel_b is not None else (dq_selected or 0)
+    dq_app_n = dq_app_b if dq_app_b is not None else (dq_apply or 0)
+    exp_selected = dq_sel_n + gn_sel + rn_sel
+    exp_next_date = exp_next_date or dq_next
+
+    # ---- 출석체크 (최신 회차)
     checkin = read(SA / "🎁-매일-출석체크-및-포인트-적립" / "notes.md")
-    np_point = num(pick(r"오늘\s*\*\*\+(\d+)원\*\*", checkin))
-    np_balance = num(pick(r"잔액\s*\*\*([\d,]+)원\*\*", checkin))
-    mm_point = num(pick(r"모두모여체험단\s*—\s*오늘\s*\*\*\+(\d+)P\*\*", checkin))
-    lp = re.search(r"미닛\s*\*\*(\d+)\s*→\s*(\d+)\*\*", checkin)
-    lp_minutes = num(lp.group(2)) if lp else None
+    ck_sec = latest_section(checkin)
+    np_point = num(pick(r"오늘\s*\+([\d,]+)원", ck_sec))
+    np_balance = (num(pick(r"잔액\s*([\d,]+)\s*→\s*([\d,]+)\s*원", ck_sec, 2))
+                  or num(pick(r"잔액\s*\*\*([\d,]+)원\*\*", ck_sec)))
+    mm_point = num(pick(r"모두모여체험단[^\n]{0,40}?\+(\d+)P", ck_sec))
+    lp_minutes = (num(pick(r"보유\s*\*\*([\d,]+)\s*미닛\*\*", ck_sec))
+                  or num(pick(r"미닛\s*\*\*[\d,]+(?:\([^)]*\))?\s*→\s*([\d,]+)\*\*", ck_sec)))
 
-    # ---- 수익
+    # ---- 수익 (플랫폼 수집 기록 + 피클 통해 들어온 수익 원장)
     revenue = read_json(REVENUE_LOG)
     daily = revenue.get("daily", {})
     latest_key = max(daily.keys()) if daily else None
     latest = daily.get(latest_key, {}) if latest_key else {}
     rsum = latest.get("summary", {})
-    month_revenue = rsum.get("month_revenue")
     today_revenue = rsum.get("today_revenue")
+    income = income_block(today)
+    month_revenue = income["month_total"]
 
     # ---- 액션 전부
     actions = {}
@@ -358,11 +514,12 @@ def collect():
         "blogspot": (f"{blogspot_time} 예약 발행" if blogspot_time else "오늘 예약 확인 중"),
         "insta": (f"오늘 {insta_today}편 업로드" + (f" · 다음 {insta_next} 이후" if insta_next else "")),
         "threads": f"오늘 {th_done}/{th_cap}건 등록",
-        "clip": "11월 챌린지 종료 · 12월 1주차 12/01 10:00",
+        "clip": f"{clip_week_label} 동영상 {clip_vid[0]}/{clip_vid[1]} · 게시물 {clip_post[0]}/{clip_post[1]}",
         "coupang": (f"오늘 {coupang_today}건 등록" + (f" · 남은 {c_left}건" if c_left is not None else "")),
         "neighbor": f"누적 {neighbor_done}/{neighbor_cap}명",
-        "checkin": "네이버페이·모두모여·라이프집 적립 완료",
-        "brief": "13시 브리핑 · 후보 3곳 확인",
+        "checkin": ("네이버페이·모두모여·라이프집 적립 완료"
+                    + (f" · 라이프집 {lp_minutes:,}미닛" if lp_minutes is not None else "")),
+        "brief": ("13시 브리핑 · 후보 확인" if has_candidates else "13시 브리핑 완료"),
         "dinner": "신규 당첨 0건" + (f" · 리뷰 마감 {dq_next}" if dq_next else ""),
         "three": "주간 제휴·프로모션 점검",
         "money": "수익화 수단 점검·발굴",
@@ -376,7 +533,7 @@ def collect():
         "tistory": {},
         "blogspot": {},
         "insta": {"03:30": "화면 확인 · 8시간 간격 조정", "11:30": "8시간 미달로 건너뜀", "19:30": "릴스 1편 예정"},
-        "threads": {"11:30": "2건 등록 (오늘 2/4)", "19:30": "2건 예정"},
+        "threads": {},  # 최신 회차 수치를 그대로 쓴다(고정 문구가 어제 값을 남기지 않게)
         "clip": {},
         "neighbor": {},
         "checkin": {},
@@ -434,9 +591,10 @@ def collect():
     # 다가오는 일정(마감·발표)
     upcoming = []
     if announce:
-        upcoming.append({"date": announce, "title": "체험단 신청 발표", "note": "디너의여왕 신청 12건 중 6건", "emoji": "🎁"})
+        upcoming.append({"date": announce, "title": "체험단 신청 발표", "note": "디너의여왕 발표일", "emoji": "🎁"})
     if dq_next:
-        upcoming.append({"date": dq_next, "title": "체험단 리뷰 마감", "note": "릴스 리뷰 1건 · 마감일 엄수", "emoji": "👑"})
+        upcoming.append({"date": dq_next, "title": "체험단 체험·리뷰 마감",
+                         "note": f"{exp_next_name or '디너의여왕'} · 마감일 엄수", "emoji": "👑"})
     if reviewnote_deadline:
         upcoming.append({"date": reviewnote_deadline, "title": "리뷰노트 방문·리뷰 마감", "note": "첫 당첨 캠페인", "emoji": "🍽️"})
     for name, label in (("🎨-디자인허브-심사-결과-확인", "디자인허브 심사 결과"),
@@ -468,20 +626,16 @@ def collect():
         })
     if has_candidates:
         pending.append({
-            "title": "체험단 신규 후보 3곳 — 신청할까요?",
-            "note": "집에서 2.5~3km · 평일 저녁 방문 가능한 곳만 골랐어요",
+            "title": "체험단 신규 후보 — 신청할까요?",
+            "note": "13시 브리핑 후보 중 집에서 가까운 곳만 골랐어요",
             "urgency": "normal",
         })
-    pending.append({
-        "title": "블로그 저녁 슬롯 제목 검수",
-        "note": "18:10 예약 전 제목 3개 중 선택 · 30분 무응답 시 추천 1번",
-        "urgency": "normal",
-    })
-    pending.append({
-        "title": "12/03 캘린더 일정 정리",
-        "note": "종료된 캠페인 일정이 남아 있어요 · 삭제 여부 확인",
-        "urgency": "low",
-    })
+    if any(it["label"] == "라이프집 집업 참가상" and it["value"] > 0 for it in income["items"]):
+        pending.append({
+            "title": "라이프집 참가상 20만 원 지급 확인",
+            "note": "확정폼·구매 예정 리스트 제출 완료 · 문자 안내 후 네이버페이로 지급",
+            "urgency": "high",
+        })
 
     # 루틴
     routines = []
@@ -495,14 +649,15 @@ def collect():
         "note": clean_text("네이버페이 %s원 · 모두모여 %sP · 라이프집 %s미닛" % (
             f"+{np_point}" if np_point is not None else "-",
             f"+{mm_point}" if mm_point is not None else "-",
-            lp_minutes if lp_minutes is not None else "-")),
+            f"{lp_minutes:,}" if lp_minutes is not None else "-")),
     })
     coupang_next = next((t["time"] for t in timeline if t["title"] == "쿠팡 리뷰" and t["state"] == "upcoming"), None) or "17:04"
     if c_written is not None and c_left is not None:
         routines.append({"name": "쿠팡 리뷰 누적", "done": c_written, "total": c_written + c_left,
                          "note": f"오늘 {coupang_today}건 · 남은 {c_left}건 · {coupang_next} 다음 회차"})
-    routines.append({"name": "쓰레드 추천 댓글", "done": th_done, "total": th_cap, "note": "하루 상한 4건"})
-    routines.append({"name": "11월 클립 챌린지", "done": 4, "total": 4, "note": "4주 완주 · 확정 14,000원"})
+    routines.append({"name": "쓰레드 추천 댓글", "done": th_done, "total": th_cap, "note": f"1시간 1건 · 하루 {th_cap}건"})
+    routines.append({"name": f"{clip_week_label} 클립 동영상", "done": clip_vid[0], "total": clip_vid[1] or 3,
+                     "note": f"게시물 {clip_post[0]}/{clip_post[1]} · 1주차 4,000원 확정"})
 
     # 수익 플랫폼
     platforms = []
@@ -516,6 +671,7 @@ def collect():
             "naver_clip": ("네이버 클립", "7일 조회"),
             "tenping": ("텐핑", "캐시"),
             "linkprice": ("링크프라이스", "이번 달"),
+            "naver_adpost": ("네이버 애드포스트", "12월 수입"),
         }
         for key, (label, unit) in label_map.items():
             p = latest.get("platforms", {}).get(key)
@@ -534,16 +690,17 @@ def collect():
             })
     platform_pending = []
     short_states = {
-        "naver_adpost": "재검수 12/01 09:00",
-        "google_adsense": "사이트 검토 중",
-        "impact": "로그인 미확립 · 수치 미확인",
-        "clip_challenge_reward": "확정 14,000원 · 12월 말 지급",
+        "google_adsense": "사이트 '주의 필요' · 수입 0원",
+        "impact": "대시보드 미표시 · 수치 미확인",
     }
+    skip_pending = {"clip_challenge_reward", "clip_challenge_december", "three_hours_rewards_paid"}
     for key, p in (latest.get("pending") or {}).items():
-        if isinstance(p, dict) and p.get("label"):
-            state = short_states.get(key) or clean_text(str(p.get("state", "")))[:40]
-            platform_pending.append({"label": p["label"], "state": state})
-
+        if key in skip_pending or not isinstance(p, dict) or not p.get("label"):
+            continue
+        state = short_states.get(key) or clean_text(str(p.get("state", "")))[:40]
+        platform_pending.append({"label": p["label"], "state": state})
+    platform_pending.append({"label": "미리캔버스 로열티", "state": "누적 10만 원 미만 · 정산 전"})
+    platform_pending.append({"label": "르니브 세럼 사례비", "state": "선정 미통지 · 30만 원 제안"})
     # 채널 카드
     insta_next_slot = next((t["time"] for t in timeline if t["title"] == "인스타 릴스" and t["state"] == "upcoming"), None) or insta_next
     channels = [
@@ -551,16 +708,16 @@ def collect():
             "id": "naver-blog",
             "name": "네이버 블로그",
             "emoji": "📝",
-            "badge": f"발행 {blog_done}/3",
-            "tone": "mint" if blog_done >= 2 else "sky",
-            "lines": [f"오늘 발행·예약 {blog_done}건", f"다음 슬롯 {next_blog_slot or '18:10'}",
+            "badge": "직접 발행",
+            "tone": "mint" if jjim_today >= BLOG_DAILY_CAP else "sky",
+            "lines": ["발행은 직접 · 8시간 간격 유지", f"권장 슬롯 {next_blog_slot or '18:10'}",
                       f"품앗이 {jjim_today}/{BLOG_DAILY_CAP}"],
             "detail": {
-                "summary": "8시간 간격 3슬롯(02·10·18시)을 끊지 않고 채우는 중이에요.",
-                "stats": [["오늘 슬롯", f"{blog_done}/3"], ["품앗이", f"{jjim_today}/{BLOG_DAILY_CAP}"],
-                          ["서로이웃", f"{neighbor_done}/{neighbor_cap}"], ["다음 슬롯", next_blog_slot or "18:10"]],
-                "items": ["02:10 체험단 맛집 리뷰 발행", "10:10 핫이슈 분석 글 발행",
-                          f"{next_blog_slot or '18:10'} 다음 글 예약 대기"],
+                "summary": "글 원고·사진·복붙용 HTML을 받아 직접 예약발행하는 방식이에요. 02·10·18시 슬롯을 8시간 간격으로 채웁니다.",
+                "stats": [["발행 방식", "직접"], ["권장 슬롯", next_blog_slot or "18:10"],
+                          ["품앗이", f"{jjim_today}/{BLOG_DAILY_CAP}"], ["서로이웃", f"{neighbor_done}/{neighbor_cap}"]],
+                "items": ["원고·사진 전달 후 직접 예약발행", f"{next_blog_slot or '18:10'} 다음 슬롯",
+                          f"품앗이 {jjim_today}/{BLOG_DAILY_CAP}건 · 서로이웃 {neighbor_done}/{neighbor_cap}명"],
             },
         },
         {
@@ -588,10 +745,10 @@ def collect():
             "lines": [f"인스타 릴스 오늘 {insta_today}편", f"다음 업로드 {insta_next_slot}",
                       f"쓰레드 댓글 {th_done}/{th_cap}"],
             "detail": {
-                "summary": "릴스 3편·쓰레드 댓글 4건을 8시간 간격으로 나눠 올리고 있어요.",
+                "summary": f"릴스는 8시간 간격으로, 쓰레드는 1시간에 1건씩 올리고 있어요. 오늘 쓰레드는 {th_done}/{th_cap}건이에요.",
                 "stats": [["릴스", f"오늘 {insta_today}편"], ["다음 업로드", insta_next_slot],
                           ["쓰레드", f"{th_done}/{th_cap}"], ["프로필 링크", "연결됨"]],
-                "items": [f"{insta_last or '08:19'} 릴스 1편 업로드", "11:30 회차는 8시간 미달로 건너뜀",
+                "items": [f"오늘 릴스 {insta_today}편 업로드", f"쓰레드 추천 댓글 {th_done}/{th_cap}건",
                           f"{insta_next_slot} 다음 릴스 예정"],
             },
         },
@@ -599,17 +756,20 @@ def collect():
             "id": "clip",
             "name": "네이버 클립",
             "emoji": "🎥",
-            "badge": "시즌 종료",
+            "badge": f"{clip_week_label} 진행" if clip_vid[0] is not None else "확인 중",
             "tone": "lilac",
-            "lines": ["11월 챌린지 4주 완주", "확정 리워드 14,000원",
+            "lines": [f"{clip_week_label} 동영상 {clip_vid[0]}/{clip_vid[1]} · 게시물 {clip_post[0]}/{clip_post[1]}",
+                      "12월 1주차 완주 · 4,000원 확정" if clip_week1 else "12월 1주차 확인 중",
                       f"팔로워 {clip_followers if clip_followers is not None else '-'} · 7일 조회 {clip_views or '-'}"],
             "detail": {
-                "summary": "11월 주간 챌린지를 4주 모두 채워 리워드를 확정했어요. 12월 1주차는 12/01 10:00에 열려요.",
-                "stats": [["11월 확정", "14,000원"], ["지급", "12월 말"],
-                          ["팔로워", f"{clip_followers if clip_followers is not None else '-'}/1,000"],
-                          ["7일 조회", f"{clip_views or '-'}"]],
-                "items": ["4주차 동영상 3/3 · 게시물 5/5", "12/01 10:00 12월 1주차 시작",
-                          "첫 동영상 인증 2,000원 12/31까지"],
+                "summary": "12월 챌린지는 주마다 동영상·게시물 미션을 채우면 리워드가 확정돼요. 남은 업로드 슬롯(8시간 간격)으로는 두 미션을 함께 끝낼 수 없어 이번 주 상한은 4,000원이에요.",
+                "stats": [[clip_week_label, f"동영상 {clip_vid[0]}/{clip_vid[1]}"],
+                          ["게시물", f"{clip_post[0]}/{clip_post[1]}"],
+                          ["11월 확정", "14,000원"],
+                          ["팔로워", f"{clip_followers if clip_followers is not None else '-'}/1,000"]],
+                "items": ["1주차(12/1~7) 완주 · 4,000원 확정(2027-01 말 지급)",
+                          f"{clip_week_label} 동영상 {clip_vid[0]}/{clip_vid[1]} · 게시물 {clip_post[0]}/{clip_post[1]}",
+                          "광고 수익 0원 · 팔로워 1,000명 조건 미달"],
             },
         },
         {
@@ -633,20 +793,20 @@ def collect():
             "id": "experience",
             "name": "체험단·공모전",
             "emoji": "🍽️",
-            "badge": f"리뷰 마감 {dq_next}" if dq_next else "진행",
+            "badge": f"선정 {exp_selected}건" if exp_selected else "진행",
             "tone": "rose",
-            "lines": [f"디너의여왕 선정 {dq_selected} · 리뷰 {dq_reviews}" if dq_selected else "선정 현황 확인 중",
-                      f"리뷰노트 첫 당첨 · 마감 {reviewnote_deadline or '12/12'}",
-                      f"신규 후보 {3 if has_candidates else 0}곳 검토"],
+            "lines": [f"디너의여왕 선정 {dq_sel_n} · 신청 {dq_app_n}건",
+                      f"강남맛집 {gn_sel} · 리뷰노트 {rn_sel} · 클라우드리뷰 신청 {cloud_app}",
+                      f"가장 급한 체험 {exp_next_date} · {exp_next_name}" if exp_next_date else "다음 체험 일정 확인 중"],
             "detail": {
-                "summary": "13시 브리핑에서 발표·마감을 확인하고, 리뷰 마감이 가까운 건부터 처리하고 있어요.",
-                "stats": [["신청", f"{dq_apply}건" if dq_apply else "—"],
-                          ["선정", f"{dq_selected}건" if dq_selected else "—"],
-                          ["리뷰 완료", f"{dq_reviews}건" if dq_reviews else "—"],
-                          ["다음 마감", dq_next or "—"]],
-                "items": [f"디너의여왕 릴스 리뷰 마감 {dq_next}" if dq_next else "리뷰 마감 확인",
-                          f"리뷰노트 첫 당첨 · {reviewnote_deadline or '12/12'}까지",
-                          f"오늘 마감 키즈 체험단 {kids_deadline}건" if kids_deadline else "키즈 마감 없음"],
+                "summary": "13시 브리핑에서 발표·마감을 확인하고, 리뷰 마감이 가까운 체험부터 예약·방문을 챙기고 있어요.",
+                "stats": [["디너의여왕", f"선정 {dq_sel_n} / 신청 {dq_app_n}"],
+                          ["강남·리뷰노트", f"선정 {gn_sel + rn_sel}"],
+                          ["다음 마감", exp_next_date or dq_next or "—"],
+                          ["리뷰노트 5,000P", "검수 대기"]],
+                "items": [f"디너의여왕 선정 {dq_sel_n}건 — 체험 예약 필요",
+                          "리브봄 유아안전가위 선정(배송형)" if rn_sel else "리뷰노트 선정 확인 중",
+                          "리뷰노트 마돈돈 5,000P 검수 대기"],
             },
         },
     ]
@@ -659,7 +819,7 @@ def collect():
         {"label": "예약·대기", "value": str(upcoming_today + len(pending)), "unit": "건",
          "sub": f"예약 {upcoming_today} · 확인 {len(pending)}"},
         {"label": "이번달 수익", "value": f"{month_revenue:,}" if isinstance(month_revenue, int) else "—",
-         "unit": "원", "sub": "클립 챌린지 확정"},
+         "unit": "원", "sub": f"누적 {income['total']:,}원 · 포인트 포함"},
     ]
 
     # 인사말
@@ -672,6 +832,13 @@ def collect():
         greeting = "오늘 예정된 작업을 모두 마쳤어요. 편히 쉬세요!"
 
     weekday = "월화수목금토일"[now.weekday()]
+    zero_platforms = " · ".join(p["label"] for p in platforms
+                                if not p.get("value") and p["label"] != "쿠팡 파트너스")
+    rev_note = ("피클을 통해 들어온 현금·포인트·상품권·리워드를 모두 합산했어요. "
+                "포인트는 1P=1원으로 환산하고, 현금화할 수 없는 사용 전용 포인트는 따로 표시해요.")
+    if zero_platforms:
+        rev_note += f" 제휴·광고 실적이 아직 0원인 곳: {zero_platforms}."
+
     status = {
         "generated_at": now.isoformat(timespec="seconds"),
         "date_label": f"{now.month}월 {now.day}일 ({weekday})",
@@ -684,12 +851,16 @@ def collect():
         "routines": routines,
         "revenue": {
             "currency": "KRW",
+            "total": income["total"],
             "month_total": month_revenue if isinstance(month_revenue, int) else None,
             "today_total": today_revenue if isinstance(today_revenue, int) else None,
-            "as_of": latest_key,
+            "as_of": income["as_of"] or latest_key,
+            "count": income["count"],
+            "groups": income["groups"],
+            "items": income["items"],
             "platforms": platforms,
             "pending": platform_pending[:4],
-            "note": "플랫폼 광고·제휴 수익은 0원이고, 이번 달 금액은 클립 주간 챌린지 확정 리워드예요.",
+            "note": clean_text(rev_note),
         },
         "pending": pending,
         "footer": {

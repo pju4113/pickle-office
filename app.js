@@ -151,24 +151,42 @@
   }
 
   function renderRevenue(rev) {
-    const total = typeof rev.month_total === "number" ? rev.month_total : null;
+    const total = typeof rev.total === "number" ? rev.total : typeof rev.month_total === "number" ? rev.month_total : null;
+    const month = typeof rev.month_total === "number" ? rev.month_total : null;
     const today = typeof rev.today_total === "number" ? rev.today_total : null;
     $("revenue-asof").textContent = rev.as_of ? `${esc(rev.as_of)} 기준` : "";
 
+    const groups = rev.groups || [];
+    const items = rev.items || [];
     const platforms = rev.platforms || [];
-    const max = Math.max(1, ...platforms.map((p) => Number(p.value) || 0));
+    const max = Math.max(1, ...(groups.length ? groups.map((g) => Number(g.value) || 0) : platforms.map((p) => Number(p.value) || 0)));
 
-    const rows = platforms
-      .map((p) => {
-        const v = Number(p.value) || 0;
-        const w = v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 1.5;
-        return `
+    const barRow = (label, value, note) => {
+      const v = Number(value) || 0;
+      const w = v > 0 ? Math.max(6, Math.round((v / max) * 100)) : 1.5;
+      return `
         <div class="rev-row">
-          <span class="rev-label">${esc(p.label)}</span>
+          <span class="rev-label">${esc(label)}</span>
           <span class="rev-track"><span class="rev-bar" style="width:${w}%"></span></span>
           <span class="rev-value ${v > 0 ? "has" : ""}">${v > 0 ? fmt(v) + "원" : "0원"}</span>
         </div>`;
-      })
+    };
+
+    // 구분별(현금·포인트·상품권) 막대 — 항목이 없으면 예전 플랫폼 막대
+    const bars = groups.length
+      ? groups.map((g) => barRow(g.label, g.value)).join("")
+      : platforms.map((p) => barRow(p.label, p.value)).join("");
+
+    const STATUS_CLASS = { "지급완료": "is-paid", "확정": "is-confirmed", "예정": "is-expected", "검수 대기": "is-review" };
+    const itemRows = items
+      .map(
+        (it) => `
+        <div class="rev-item">
+          <span class="rev-item-label">${esc(it.label)}</span>
+          <span class="rev-item-status ${STATUS_CLASS[it.status] || ""}">${esc(it.status || "")}</span>
+          <span class="rev-item-value ${Number(it.value) > 0 ? "has" : ""}">${Number(it.value) > 0 ? fmt(Number(it.value)) + "원" : "0원"}</span>
+        </div>`
+      )
       .join("");
 
     const pending = (rev.pending || [])
@@ -178,9 +196,10 @@
     $("revenue").innerHTML = `
       <div class="rev-head">
         <div class="rev-total">${total === null ? "—" : fmt(total)}<small>원</small></div>
-        <div class="rev-cap">이번 달 확정<br>오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
+        <div class="rev-cap">전체 누적(포인트·상품권 포함)<br>이번 달 ${month === null ? "—" : fmt(month) + "원"} · 오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
       </div>
-      <div style="padding-top:8px">${rows}</div>
+      <div style="padding-top:8px">${bars}</div>
+      ${itemRows ? `<div class="rev-items">${itemRows}</div>` : ""}
       <p class="rev-note">${esc(rev.note || "")}</p>
       ${pending ? `<div class="rev-pending">${pending}</div>` : ""}
     `;
