@@ -237,15 +237,17 @@ INCOME_KIND = {
     "point": "포인트",
     "voucher": "상품권",
     "usage": "사용 전용 포인트",
+    "meal": "식비(식당 체험단)",
 }
 INCOME_STATUS = {
     "paid": "지급완료",
     "confirmed": "확정",
+    "visited": "방문 완료",
     "expected": "예정",
     "review": "검수 대기",
     "unverified": "미확인",
 }
-STATUS_ORDER = ["paid", "confirmed", "review", "expected", "unverified"]
+STATUS_ORDER = ["paid", "confirmed", "visited", "review", "expected", "unverified"]
 
 
 def live_balances() -> dict:
@@ -273,9 +275,51 @@ def live_balances() -> dict:
     return out
 
 
+def meal_block(log: dict, month_key: str) -> dict:
+    """revenue_log.json의 experiences(식당 체험단 원장)에서 **방문을 마친 건만** 식비로 합산한다.
+    방문 전·예정·미방문(status != visited)은 수익에 넣지 않는다."""
+    exp = log.get("experiences") or {}
+    rows = []
+    for e in exp.get("items") or []:
+        if e.get("status") != "visited":
+            continue
+        value = num(e.get("benefit"), 0) or 0
+        if value <= 0:
+            continue
+        day = str(e.get("date") or "")
+        period = str(e.get("period") or day[:7] or "")
+        rows.append({
+            "id": e.get("id", ""),
+            "date": day,
+            "period": period,
+            "platform": e.get("platform", ""),
+            "name": e.get("name", ""),
+            "value": value,
+            "detail": clean_text(e.get("detail", "")),
+            "label": e.get("name", ""),
+            "kind": "meal",
+            "status": "visited",
+            "note": clean_text(" · ".join(x for x in (
+                e.get("platform", ""),
+                (f"{day[5:7]}/{day[8:10]} 방문" if len(day) >= 10 else ""),
+                e.get("detail", "")) if x)),
+        })
+    rows.sort(key=lambda r: r["date"], reverse=True)
+    return {
+        "total": sum(r["value"] for r in rows),
+        "month": sum(r["value"] for r in rows if r["period"] == month_key),
+        "count": len(rows),
+        "month_count": sum(1 for r in rows if r["period"] == month_key),
+        "items": rows,
+        "policy": exp.get("policy", ""),
+        "as_of": exp.get("updated_at", "")[:10] or None,
+    }
+
+
 def income_block(today: date) -> dict:
     """revenue_log.json의 income(항목 원장)을 합산한다.
-    피클을 통해 들어온 현금·포인트·상품권·리워드를 모두 수익으로 본다."""
+    피클을 통해 들어온 현금·포인트·상품권·리워드를 모두 수익으로 보고,
+    방문을 마친 식당 체험단의 식사권 금액(식비)까지 더한다."""
     log = read_json(REVENUE_LOG) or {}
     inc = log.get("income") or {}
     live = live_balances()
@@ -309,12 +353,16 @@ def income_block(today: date) -> dict:
 
     counted = [it for it in items if it.get("status") != "unverified"]
     month_key = today.strftime("%Y-%m")
+    meals = meal_block(log, month_key)
     groups = []
     for key, label in INCOME_KIND.items():
         val = sum(amt(it) for it in counted if it.get("kind") == key)
         if val:
             groups.append({"key": key, "label": label, "value": val,
                            "count": sum(1 for it in counted if it.get("kind") == key)})
+    if meals["total"]:
+        groups.append({"key": "meal", "label": INCOME_KIND["meal"],
+                       "value": meals["total"], "count": meals["count"]})
 
     rows = []
     ordered = sorted(
@@ -330,15 +378,29 @@ def income_block(today: date) -> dict:
             "status": INCOME_STATUS.get(it.get("status", ""), ""),
             "note": clean_text(it.get("detail", "")),
         })
+    # 식당 체험단 식비는 별도 원장에서 더한다(포인트 리워드와 중복 없음).
+    for r in meals["items"]:
+        rows.append({
+            "label": r["label"],
+            "value": r["value"],
+            "kind": "meal",
+            "status": INCOME_STATUS["visited"],
+            "note": r["note"],
+        })
 
+    base_total = sum(amt(it) for it in counted)
+    base_month = sum(amt(it) for it in counted if it.get("period") == month_key)
     return {
-        "total": sum(amt(it) for it in counted),
-        "month_total": sum(amt(it) for it in counted if it.get("period") == month_key),
+        "total": base_total + meals["total"],
+        "month_total": base_month + meals["month"],
         "groups": groups,
         "items": rows,
-        "count": len(counted),
+        "count": len(counted) + meals["count"],
         "as_of": max((it.get("as_of") or "") for it in items) if items else None,
         "policy": inc.get("policy", ""),
+        "base_total": base_total,
+        "base_month": base_month,
+        "meal": meals,
     }
 
 
@@ -821,7 +883,9 @@ def collect():
         {"label": "예약·대기", "value": str(upcoming_today + len(pending)), "unit": "건",
          "sub": f"예약 {upcoming_today} · 확인 {len(pending)}"},
         {"label": "이번달 수익", "value": f"{month_revenue:,}" if isinstance(month_revenue, int) else "—",
-         "unit": "원", "sub": f"누적 {income['total']:,}원 · 포인트 포함"},
+         "unit": "원",
+         "sub": (f"누적 {income['total']:,}원 · 식비 {income['meal']['total']:,}원 포함"
+                 if income["meal"]["count"] else f"누적 {income['total']:,}원 · 포인트 포함")},
     ]
 
     # 인사말
@@ -837,7 +901,8 @@ def collect():
     zero_platforms = " · ".join(p["label"] for p in platforms
                                 if not p.get("value") and p["label"] != "쿠팡 파트너스")
     rev_note = ("피클을 통해 들어온 현금·포인트·상품권·리워드를 모두 합산했어요. "
-                "포인트는 1P=1원으로 환산하고, 현금화할 수 없는 사용 전용 포인트는 따로 표시해요.")
+                "포인트는 1P=1원으로 환산하고, 현금화할 수 없는 사용 전용 포인트는 따로 표시해요. "
+                f"방문을 마친 식당 체험단의 식사권 금액({income['meal']['count']}건)도 식비로 함께 더했어요.")
     if zero_platforms:
         rev_note += f" 제휴·광고 실적이 아직 0원인 곳: {zero_platforms}."
 
@@ -855,6 +920,15 @@ def collect():
             "currency": "KRW",
             "total": income["total"],
             "month_total": month_revenue if isinstance(month_revenue, int) else None,
+            "meal": {
+                "total": income["meal"]["total"],
+                "month": income["meal"]["month"],
+                "count": income["meal"]["count"],
+                "month_count": income["meal"]["month_count"],
+                "items": income["meal"]["items"],
+                "as_of": income["meal"]["as_of"],
+                "policy": clean_text(income["meal"]["policy"]),
+            },
             "today_total": today_revenue if isinstance(today_revenue, int) else None,
             "as_of": income["as_of"] or latest_key,
             "count": income["count"],

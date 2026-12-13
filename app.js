@@ -32,6 +32,7 @@
     renderUpcoming(data.upcoming || []);
     renderRoutines(data.routines || []);
     renderRevenue(data.revenue || {});
+    renderMealStrip(data.revenue || {});
     renderPending(data.pending || []);
   }
 
@@ -150,6 +151,26 @@
       .join("");
   }
 
+  function renderMealStrip(rev) {
+    const strip = $("meal-strip");
+    if (!strip) return;
+    const meal = rev.meal || {};
+    const total = typeof meal.total === "number" ? meal.total : null;
+    if (total === null) {
+      strip.hidden = true;
+      return;
+    }
+    const month = typeof meal.month === "number" ? meal.month : null;
+    const cnt = meal.count || 0;
+    strip.hidden = false;
+    strip.innerHTML = `
+      <span class="meal-emoji" aria-hidden="true">🍽️</span>
+      <span class="meal-text">
+        <strong>식비: ${fmt(total)}원</strong>
+        <small>방문 완료 식당 체험단 ${cnt}건 · 이번 달 ${month === null ? "—" : fmt(month) + "원"}</small>
+      </span>`;
+  }
+
   function renderRevenue(rev) {
     const total = typeof rev.total === "number" ? rev.total : typeof rev.month_total === "number" ? rev.month_total : null;
     const month = typeof rev.month_total === "number" ? rev.month_total : null;
@@ -177,7 +198,7 @@
       ? groups.map((g) => barRow(g.label, g.value)).join("")
       : platforms.map((p) => barRow(p.label, p.value)).join("");
 
-    const STATUS_CLASS = { "지급완료": "is-paid", "확정": "is-confirmed", "예정": "is-expected", "검수 대기": "is-review" };
+    const STATUS_CLASS = { "지급완료": "is-paid", "확정": "is-confirmed", "방문 완료": "is-confirmed", "예정": "is-expected", "검수 대기": "is-review" };
     const itemRows = items
       .map(
         (it) => `
@@ -193,11 +214,23 @@
       .map((p) => `<div><b>${esc(p.label)}</b><span>${esc(p.state)}</span></div>`)
       .join("");
 
+    const meal = rev.meal || {};
+    const mealTotal = typeof meal.total === "number" ? meal.total : null;
+    const mealMonth = typeof meal.month === "number" ? meal.month : null;
+    const mealLine = mealTotal === null
+      ? ""
+      : `<div class="rev-meal">
+          <span class="rev-meal-label">식비</span>
+          <strong class="rev-meal-value">${fmt(mealTotal)}원</strong>
+          <span class="rev-meal-sub">방문 완료 식당 체험단 ${meal.count || 0}건 · 이번 달 ${mealMonth === null ? "—" : fmt(mealMonth) + "원"}</span>
+        </div>`;
+
     $("revenue").innerHTML = `
       <div class="rev-head">
         <div class="rev-total">${total === null ? "—" : fmt(total)}<small>원</small></div>
         <div class="rev-cap">전체 누적(포인트·상품권 포함)<br>이번 달 ${month === null ? "—" : fmt(month) + "원"} · 오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
       </div>
+      ${mealLine}
       <div style="padding-top:8px">${bars}</div>
       ${itemRows ? `<div class="rev-items">${itemRows}</div>` : ""}
       <p class="rev-note">${esc(rev.note || "")}</p>

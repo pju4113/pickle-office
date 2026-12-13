@@ -737,6 +737,85 @@ main {
   box-shadow: var(--shadow);
 }
 
+/* 식비(식당 체험단) — 홈 하단 스트립 */
+.meal-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.meal-strip[hidden] {
+  display: none;
+}
+
+.meal-emoji {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--rose);
+  font-size: 16px;
+  flex: none;
+}
+
+.meal-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.meal-text strong {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--rose-ink);
+}
+
+.meal-text small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* 식비 — 수익 요약 안 */
+.rev-meal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--rose);
+}
+
+.rev-meal-label {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--rose-ink);
+}
+
+.rev-meal-value {
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  color: var(--rose-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rev-meal-sub {
+  font-size: 9.5px;
+  color: var(--rose-ink);
+  opacity: 0.75;
+  margin-left: auto;
+}
+
 .rev-head {
   display: flex;
   align-items: flex-end;
