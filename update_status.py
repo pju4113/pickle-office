@@ -442,7 +442,9 @@ def collect():
         reviewnote_deadline = f"{rn.group(1)}/{rn.group(2)}"
     announce = pick(r"발표 일정:\s*\*\*(\d{2}/\d{2})\*\*", brief_sec)
     kids_deadline = num(pick(r"오늘\(\d{2}/\d{2}\)\s*마감\s*(\d+)건", brief_sec), 0)
-    has_candidates = "오늘 원문 확인 후보" in brief_sec
+    if not kids_deadline and re.search(r"오늘\s*\d{2}/\d{2}\s*마감", brief_sec):
+        kids_deadline = 1
+    has_candidates = "오늘 원문 확인 후보" in brief_sec or "오늘 추천 후보" in brief_sec
 
     # 체험단 플랫폼별 선정·신청(최신 브리핑)
     dq_sel_b = num(pick(r"디너의여왕\*\*:\s*선정\s*(\d+)건", brief_sec))
