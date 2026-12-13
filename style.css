@@ -1373,14 +1373,13 @@ main {
   opacity: 0.7;
 }
 
-.rv-cell.is-meal em {
+.rv-cell.is-meal .rv-cell-chev {
+  margin-left: 2px;
   font-style: normal;
-  font-size: 9px;
-  font-weight: 750;
-  color: var(--rose-ink);
-  opacity: 0.75;
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.6;
 }
-
 .rv-cell.is-meal:active {
   transform: scale(0.97);
 }

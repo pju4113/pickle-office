@@ -477,10 +477,9 @@
         ${
           mealTotal === null
             ? ""
-            : `<button class="rv-cell is-meal" type="button" data-rv-jump="meal">
-                <span>식비 · ${fmt(meal.count || 0)}건</span>
+            : `<button class="rv-cell is-meal" type="button" data-rv-jump="meal" aria-label="식비 상세 내역으로 이동">
+                <span>식비 · ${fmt(meal.count || 0)}건<i class="rv-cell-chev" aria-hidden="true">›</i></span>
                 <strong>${fmt(mealTotal)}<small>원</small></strong>
-                <em>내역 ›</em>
               </button>`
         }
       </div>
