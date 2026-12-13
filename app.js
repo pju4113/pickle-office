@@ -529,9 +529,11 @@
     setTimeout(() => {
       const target = $("revenue");
       if (!target) return;
-      const y = target.getBoundingClientRect().top + window.scrollY - 12;
+      const bar = document.querySelector(".topbar");
+      const off = (bar ? bar.offsetHeight : 0) + 10;
+      const y = target.getBoundingClientRect().top + window.scrollY - off;
       window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
-    }, 360);
+    }, 380);
   }
 
   /* ── 탭 ───────────────────────────────── */
