@@ -372,18 +372,23 @@ def income_block(today: date) -> dict:
     )
     for it in ordered:
         rows.append({
+            "id": it.get("id", ""),
             "label": it.get("label", ""),
             "value": amt(it),
             "kind": it.get("kind", "cash"),
+            "period": it.get("period", ""),
             "status": INCOME_STATUS.get(it.get("status", ""), ""),
             "note": clean_text(it.get("detail", "")),
         })
     # 식당 체험단 식비는 별도 원장에서 더한다(포인트 리워드와 중복 없음).
     for r in meals["items"]:
         rows.append({
+            "id": r.get("id", ""),
             "label": r["label"],
             "value": r["value"],
             "kind": "meal",
+            "period": r.get("period", ""),
+            "platform": r.get("platform", ""),
             "status": INCOME_STATUS["visited"],
             "note": r["note"],
         })
@@ -723,35 +728,133 @@ def collect():
     routines.append({"name": f"{clip_week_label} 클립 동영상", "done": clip_vid[0], "total": clip_vid[1] or 3,
                      "note": f"게시물 {clip_post[0]}/{clip_post[1]} · 1주차 4,000원 확정"})
 
-    # 수익 플랫폼
-    platforms = []
-    if latest:
-        label_map = {
-            "naver_shopconnect": ("네이버 쇼핑커넥트", "30일 클릭"),
-            "naver_travelconnect": ("네이버 여행커넥트", "30일 클릭"),
-            "coupang_partners": ("쿠팡 파트너스", "이번 달 클릭"),
-            "three_hours": ("세시간전", "주간 클릭"),
-            "gmarket_curator": ("G마켓 큐레이터", "주간 클릭"),
-            "naver_clip": ("네이버 클립", "7일 조회"),
-            "tenping": ("텐핑", "캐시"),
-            "linkprice": ("링크프라이스", "이번 달"),
-            "naver_adpost": ("네이버 애드포스트", "12월 수입"),
+    # 수익 플랫폼 (누적치 기준 + 클릭 시 상세현황)
+    month_key = today.strftime("%Y-%m")
+    plat_latest = latest.get("platforms", {}) if latest else {}
+
+    def _entry_for(it):
+        return {
+            "label": it["label"],
+            "value": it["value"],
+            "status": it.get("status", ""),
+            "note": it.get("note", ""),
         }
-        for key, (label, unit) in label_map.items():
-            p = latest.get("platforms", {}).get(key)
-            if not p:
-                continue
-            clicks = p.get("clicks")
-            extra = ""
-            if key == "naver_clip" and clip_followers is not None:
-                extra = f" · 팔로워 {clip_followers}"
-            elif clicks is not None:
-                extra = f" · {clicks}회"
-            platforms.append({
-                "label": label,
-                "value": (p.get("month_revenue") or 0),
-                "note": clean_text(p.get("sub") or f"{unit}{extra}"),
-            })
+
+    def _match_platform(it):
+        iid = it.get("id", "")
+        lbl = it.get("label", "")
+        kind = it.get("kind", "")
+        if kind == "meal":
+            pf = it.get("platform", "")
+            return "reviewnote" if "리뷰노트" in pf else "dinnerqueen"
+        if iid.startswith("adpost") or "애드포스트" in lbl:
+            return "naver_adpost"
+        if iid.startswith("threehours") or "세시간전" in lbl:
+            return "three_hours"
+        if iid.startswith("clip") or "클립" in lbl:
+            return "naver_clip"
+        if iid.startswith("coupang") or "쿠팡" in lbl:
+            return "coupang_partners"
+        if iid.startswith("lifezip") or "라이프집" in lbl:
+            return "lifezip"
+        if iid.startswith("reviewnote") or "리뷰노트" in lbl:
+            return "reviewnote"
+        if iid.startswith("survey") or iid.startswith("tpanel") or "설문" in lbl or "티패널" in lbl:
+            return "survey_panels"
+        if iid.startswith("npay") or "네이버페이" in lbl:
+            return "npay"
+        if iid.startswith("momoyeo") or "모두모여" in lbl:
+            return "momoyeo"
+        if iid.startswith("kyobo") or "교보" in lbl:
+            return "etc_voucher"
+        return "etc_voucher"
+
+    plat_buckets = {}
+    for it in income["items"]:
+        pid = _match_platform(it)
+        plat_buckets.setdefault(pid, []).append(it)
+
+    PLATFORM_META = [
+        ("dinnerqueen", "디너의여왕", "👑", "체험단(식비)"),
+        ("lifezip", "라이프집", "🏠", "포인트·경품"),
+        ("reviewnote", "리뷰노트", "📝", "체험단·포인트"),
+        ("three_hours", "세시간전", "🎁", "제휴·여행"),
+        ("naver_clip", "네이버 클립", "🎥", "숏폼·챌린지"),
+        ("naver_adpost", "네이버 애드포스트", "📰", "블로그 광고"),
+        ("survey_panels", "설문 패널 14곳", "📋", "설문·상품권"),
+        ("etc_voucher", "이벤트·경품", "🎉", "무료응모·당첨"),
+        ("npay", "네이버페이 적립", "💚", "출석·클릭 적립"),
+        ("momoyeo", "모두모여체험단", "🍀", "출석 포인트"),
+        ("coupang_partners", "쿠팡 파트너스", "🛒", "제휴·쇼핑"),
+        ("naver_shopconnect", "네이버 쇼핑커넥트", "🛍️", "제휴·쇼핑"),
+        ("naver_travelconnect", "네이버 여행커넥트", "✈️", "제휴·여행"),
+        ("gmarket_curator", "G마켓 큐레이터", "🟨", "제휴·쇼핑"),
+        ("tenping", "텐핑", "📱", "제휴·광고"),
+        ("linkprice", "링크프라이스", "🔗", "제휴·광고"),
+    ]
+
+    platforms = []
+    for pid, label, emoji, cat in PLATFORM_META:
+        entries_raw = plat_buckets.get(pid, [])
+        p_raw = plat_latest.get(pid) or {}
+        cum_val = sum(e["value"] for e in entries_raw)
+        if not entries_raw and isinstance(p_raw.get("month_revenue"), int):
+            cum_val = p_raw["month_revenue"]
+        month_val = sum(e["value"] for e in entries_raw if e.get("period") == month_key)
+        if not entries_raw and isinstance(p_raw.get("month_revenue"), int):
+            month_val = p_raw["month_revenue"]
+        today_val = p_raw.get("today_revenue") if isinstance(p_raw.get("today_revenue"), int) else 0
+
+        clicks = p_raw.get("clicks")
+        stats = [
+            ["누적 수익", f"{cum_val:,}원"],
+            ["이번 달", f"{month_val:,}원"],
+        ]
+        if pid == "naver_clip" and clip_followers is not None:
+            stats.append(["팔로워 / 7일 조회", f"{clip_followers}명 / {clip_views or '-'}회"])
+        elif clicks is not None:
+            stats.append(["최근 클릭", f"{clicks}회"])
+        elif entries_raw:
+            stats.append(["집계 건수", f"{len(entries_raw)}건"])
+        else:
+            stats.append(["오늘 수익", f"{today_val:,}원"])
+
+        if cum_val > 0:
+            p_status = "수익 발생"
+        elif clicks:
+            p_status = "클릭 유입"
+        else:
+            p_status = "진행 중"
+
+        note_parts = []
+        if p_raw.get("sub"):
+            note_parts.append(p_raw["sub"])
+        elif entries_raw:
+            note_parts.append(f"{len(entries_raw)}건 누적")
+        else:
+            note_parts.append("수익 집계 대기")
+
+        if entries_raw:
+            detail_note = clean_text(p_raw.get("note") or f"총 {len(entries_raw)}건의 누적 내역이 집계되어 있어요.")
+        else:
+            detail_note = clean_text(p_raw.get("note") or p_raw.get("sub") or "아직 확정된 수익이 없어요.")
+
+        platforms.append({
+            "id": pid,
+            "label": label,
+            "emoji": emoji,
+            "category": cat,
+            "status": p_status,
+            "value": cum_val,
+            "month_value": month_val,
+            "today_value": today_val,
+            "note": clean_text(" · ".join(note_parts)),
+            "detail_note": detail_note,
+            "stats": stats,
+            "entries": [_entry_for(e) for e in entries_raw],
+        })
+
+    platforms.sort(key=lambda x: (-x["value"], x["label"]))
     platform_pending = []
     short_states = {
         "google_adsense": "사이트 '주의 필요' · 수입 0원",
@@ -882,10 +985,11 @@ def collect():
         {"label": "오늘 완료", "value": str(runs_today_total), "unit": "회", "sub": f"발행·예약 {blog_done + insta_today}건"},
         {"label": "예약·대기", "value": str(upcoming_today + len(pending)), "unit": "건",
          "sub": f"예약 {upcoming_today} · 확인 {len(pending)}"},
-        {"label": "이번달 수익", "value": f"{month_revenue:,}" if isinstance(month_revenue, int) else "—",
+        {"label": "누적 수익", "value": f"{income['total']:,}" if isinstance(income.get("total"), int) else "—",
          "unit": "원",
-         "sub": (f"누적 {income['total']:,}원 · 식비 {income['meal']['total']:,}원 포함"
-                 if income["meal"]["count"] else f"누적 {income['total']:,}원 · 포인트 포함")},
+         "sub": (f"이번 달 {month_revenue:,}원 · 식비 {income['meal']['total']:,}원 포함"
+                 if income["meal"]["count"] and isinstance(month_revenue, int)
+                 else f"이번 달 {month_revenue:,}원 · 포인트 포함" if isinstance(month_revenue, int) else "누적 합계")},
     ]
 
     # 인사말

@@ -244,17 +244,40 @@
           <span class="rev-meal-sub">방문 완료 식당 체험단 ${meal.count || 0}건 · 이번 달 ${mealMonth === null ? "—" : fmt(mealMonth) + "원"}</span>
         </div>`;
 
+    const platRows = platforms
+      .map(
+        (p) => `
+        <button class="rev-plat-btn" type="button" data-plat-id="${esc(p.id)}" aria-label="${esc(p.label)} 상세 현황 열기">
+          <span class="rev-plat-emoji" aria-hidden="true">${esc(p.emoji || "💼")}</span>
+          <span class="rev-plat-info">
+            <strong>${esc(p.label)}</strong>
+            <small>${esc(p.note || "")}</small>
+          </span>
+          <span class="rev-plat-val ${Number(p.value) > 0 ? "has" : ""}">${Number(p.value) > 0 ? fmt(Number(p.value)) + "원" : "0원"}</span>
+          <span class="rev-plat-chev" aria-hidden="true">›</span>
+        </button>`
+      )
+      .join("");
+
     $("revenue").innerHTML = `
       <div class="rev-head">
         <div class="rev-total">${total === null ? "—" : fmt(total)}<small>원</small></div>
-        <div class="rev-cap">전체 누적(포인트·상품권 포함)<br>이번 달 ${month === null ? "—" : fmt(month) + "원"} · 오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
+        <div class="rev-cap">전체 누적(포인트·상품권·식비 포함)<br>이번 달 ${month === null ? "—" : fmt(month) + "원"} · 오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
       </div>
       ${mealLine}
       <div style="padding-top:8px">${bars}</div>
+      ${platRows ? `<div class="rev-plat-sec"><div class="rev-plat-head"><span>플랫폼별 누적 현황</span><small>클릭하면 상세</small></div><div class="rev-plat-list">${platRows}</div></div>` : ""}
       ${itemRows ? `<div class="rev-items">${itemRows}</div>` : ""}
       <p class="rev-note">${esc(rev.note || "")}</p>
       ${pending ? `<div class="rev-pending">${pending}</div>` : ""}
     `;
+
+    $("revenue").querySelectorAll(".rev-plat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = platforms.find((x) => x.id === btn.dataset.platId);
+        if (p) openPlatformSheet(p, { fromRevenueSheet: false });
+      });
+    });
   }
 
   function renderPending(items) {
@@ -433,16 +456,27 @@
         </div>`);
     }
 
-    // 채널별 실적
+    // 채널별 실적 (클릭하면 플랫폼 상세 시트)
     const platformSec = platforms.length
       ? `<div class="rv-sec" data-rv-sec="platforms">
-          <div class="rv-sec-head"><span>채널별 실적 <em>${platforms.length}곳</em></span></div>
+          <div class="rv-sec-head"><span>플랫폼별 누적 현황 <em>${platforms.length}곳 · 탭하여 상세</em></span></div>
+          <div class="rv-plat-list">
           ${platforms
             .map((p) => {
               const v = Number(p.value) || 0;
-              return sheetLine(p.label, v > 0 ? fmt(v) + "원" : "0원", p.note || "", "");
+              return `
+              <button class="rv-plat-btn" type="button" data-plat-id="${esc(p.id)}" aria-label="${esc(p.label)} 상세 열기">
+                <span class="rv-plat-emoji" aria-hidden="true">${esc(p.emoji || "💼")}</span>
+                <span class="rv-plat-info">
+                  <strong>${esc(p.label)}</strong>
+                  <small>${esc(p.note || "")}</small>
+                </span>
+                <span class="rv-plat-val ${v > 0 ? "has" : ""}">${v > 0 ? fmt(v) + "원" : "0원"}</span>
+                <span class="rv-plat-chev" aria-hidden="true">›</span>
+              </button>`;
             })
             .join("")}
+          </div>
         </div>`
       : "";
 
@@ -504,10 +538,69 @@
       });
     });
 
+    sheet.querySelectorAll(".rv-plat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = platforms.find((x) => x.id === btn.dataset.platId);
+        if (p) openPlatformSheet(p, { fromRevenueSheet: true });
+      });
+    });
+
     if (opts.focus === "meal") {
       const target = sheet.querySelector('[data-rv-sec="meal"]');
       if (target) setTimeout(() => scrollInsideSheet(target, true), 340);
     }
+  }
+
+  function openPlatformSheet(p, opts = {}) {
+    const val = Number(p.value) || 0;
+    const stats = (p.stats || [])
+      .map(([k, v]) => `<div class="rv-cell"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`)
+      .join("");
+    const entries = (p.entries || [])
+      .map((it) => {
+        const v = Number(it.value) || 0;
+        const badge = it.status
+          ? `<span class="rev-item-status ${STATUS_CLASS[it.status] || ""}">${esc(it.status)}</span>`
+          : "";
+        return sheetLine(it.label, v > 0 ? fmt(v) + "원" : "—", it.note || "", badge);
+      })
+      .join("");
+
+    presentSheet(`
+      <div class="sheet-head">
+        <span class="sheet-emoji rv-emoji" aria-hidden="true">${esc(p.emoji || "💼")}</span>
+        <div>
+          <h3 id="sheet-title">${esc(p.label)}</h3>
+          <div class="sheet-sub">${esc(p.category || "플랫폼")} · ${esc(p.status || "")}</div>
+        </div>
+      </div>
+
+      <div class="rv-hero">
+        <span class="rv-hero-label">플랫폼 누적 수익</span>
+        <div class="rv-hero-value">${fmt(val)}<small>원</small></div>
+        <p class="rv-hero-sub">${esc(p.note || "")}</p>
+      </div>
+
+      ${stats ? `<div class="rv-3up">${stats}</div>` : ""}
+
+      ${p.detail_note ? `<div class="rv-sec"><div class="rv-sec-head"><span>현재 상태</span></div><p class="rv-sec-note" style="margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--ink-soft)">${esc(p.detail_note)}</p></div>` : ""}
+
+      <div class="rv-sec">
+        <div class="rv-sec-head"><span>상세 내역 <em>${(p.entries || []).length}건</em></span><strong>${fmt(val)}원</strong></div>
+        ${entries || `<p class="rv-sec-note" style="margin-top:6px">아직 집계된 수익 내역이 없어요.</p>`}
+      </div>
+
+      ${opts.fromRevenueSheet
+        ? `<button class="rv-more" type="button" data-plat-back="1">← 전체 수익 상세로 돌아가기</button>`
+        : `<button class="rv-more" type="button" data-plat-all="1">전체 수익 상세 보기 →</button>`}
+      <div class="sheet-foot">status.json · ${esc(state.data?.live || "")}</div>
+    `);
+
+    const sheet = $("sheet");
+    const backBtn = sheet.querySelector("[data-plat-back]");
+    if (backBtn) backBtn.addEventListener("click", () => openRevenueSheet());
+    const allBtn = sheet.querySelector("[data-plat-all]");
+    if (allBtn) allBtn.addEventListener("click", () => openRevenueSheet());
   }
 
   function scrollInsideSheet(el, flash) {
