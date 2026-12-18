@@ -1,5 +1,5 @@
 /* ──────────────────────────────────────────────────────────────
-   3초컷 — 3초 타임어택 상식 퀴즈 (프로토타입 v0.1)
+   3초컷 — 3초 타임어택 상식 퀴즈 (프로토타입 v0.2)
    ────────────────────────────────────────────────────────────── */
 :root {
   --bg: #070912;
@@ -329,12 +329,47 @@ input:focus-visible {
 
 /* ───────────────────────── 퀴즈 ───────────────────────── */
 .screen-quiz {
+  position: relative;
   height: 100dvh;
   min-height: 0;
   gap: 12px;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* 마지막 1초: 화면 테두리 붉은 펄스 */
+.screen-quiz.is-urgent {
+  box-shadow: inset 0 0 0 3px rgba(255, 75, 92, .8), inset 0 0 54px rgba(255, 75, 92, .28);
+  animation: quizDanger .2s ease-in-out infinite alternate;
+}
+
+@keyframes quizDanger {
+  from { box-shadow: inset 0 0 0 2px rgba(255, 75, 92, .32), inset 0 0 24px rgba(255, 75, 92, .10); }
+  to   { box-shadow: inset 0 0 0 5px rgba(255, 75, 92, .95), inset 0 0 76px rgba(255, 75, 92, .38); }
+}
+
+/* 오답·시간초과: 화면 전체에 짧은 붉은 플래시 */
+.screen-quiz::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 45, 69, .42), rgba(255, 45, 69, .16) 55%, rgba(255, 45, 69, .04));
+  box-shadow: inset 0 0 0 4px rgba(255, 45, 69, .9), inset 0 0 96px rgba(255, 45, 69, .62);
+}
+
+.screen-quiz.flash-bad::after {
+  animation: badFlash .28s ease-out both;
+}
+
+@keyframes badFlash {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  60%  { opacity: .9; }
+  100% { opacity: 0; }
 }
 
 .quiz-head {
@@ -416,6 +451,17 @@ input:focus-visible {
 
 .timer-bar.is-low .timer-fill { background: linear-gradient(90deg, #ffa24d, var(--red)); }
 
+/* 마지막 1초: 타이머 바 빨간 빠른 점멸 */
+.timer-bar.is-final .timer-fill {
+  background: linear-gradient(90deg, #ff2d45, #ff6b7a, #ff2d45);
+  animation: finalBarBlink .13s ease-in-out infinite alternate;
+}
+
+@keyframes finalBarBlink {
+  from { opacity: 1; filter: brightness(1.3); }
+  to   { opacity: .28; filter: brightness(.9); }
+}
+
 .timer-num {
   flex: none;
   width: 44px;
@@ -429,18 +475,31 @@ input:focus-visible {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   transition: color .15s ease, border-color .15s ease, background .15s ease;
+  position: relative;
+  z-index: 7;
 }
 
 .timer-num.is-urgent {
   color: #fff;
-  border-color: rgba(255, 75, 92, .75);
-  background: rgba(255, 75, 92, .28);
+  border-color: rgba(255, 75, 92, .95);
+  background: rgba(255, 75, 92, .36);
+  font-size: 26px;
+  box-shadow: 0 0 18px rgba(255, 75, 92, .6);
+  animation: urgentNum .22s ease-in-out infinite alternate;
+}
+
+@keyframes urgentNum {
+  from { transform: scale(1.06); box-shadow: 0 0 8px rgba(255, 75, 92, .45); }
+  to   { transform: scale(1.5);  box-shadow: 0 0 30px rgba(255, 75, 92, .9); }
 }
 
 .timer-num.is-frozen {
   color: var(--muted);
   border-color: var(--line);
   background: rgba(255, 255, 255, .04);
+  animation: none;
+  transform: none;
+  box-shadow: none;
 }
 
 .quiz-body {
@@ -475,14 +534,17 @@ input:focus-visible {
 
 .question {
   margin: 0;
+  padding: 0 2px;
   text-align: center;
-  font-size: clamp(27px, 7.2vw, 38px);
+  /* 25~40자 문장이 모바일·PC 모두 2~3줄로 빠르게 읽히도록 */
+  font-size: clamp(21px, 5.7vw, 30px);
   font-weight: 800;
-  line-height: 1.34;
-  letter-spacing: -.025em;
+  line-height: 1.42;
+  letter-spacing: -.02em;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   text-wrap: balance;
-  min-height: 2.68em;
+  min-height: 2.84em;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -966,8 +1028,8 @@ input:focus-visible {
 
 /* ───────────────────────── 접근성·모션 ───────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .home-glow, .brand-badge { animation: none; }
-  .question.enter, .cd-num.pop, .choice.correct, .choice.wrong { animation-duration: .01ms; }
+  .home-glow, .brand-badge, .screen-quiz.is-urgent, .timer-bar.is-final .timer-fill, .timer-num.is-urgent { animation: none; }
+  .question.enter, .cd-num.pop, .choice.correct, .choice.wrong, .screen-quiz.flash-bad::after { animation-duration: .01ms; }
   .ring-fg { transition-duration: .01ms; }
 }
 
@@ -976,7 +1038,7 @@ input:focus-visible {
   .screen-quiz { gap: 8px; }
   .quiz-body { gap: 10px; }
   .choice { min-height: 52px; padding: 9px 16px; }
-  .question { font-size: clamp(22px, 6vw, 30px); min-height: 2.4em; }
+  .question { font-size: clamp(19px, 5.2vw, 26px); min-height: 2.84em; }
   .quiz-hint { display: none; }
   .screen-home { gap: 14px; }
 }
