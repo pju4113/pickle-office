@@ -1,0 +1,1224 @@
+{
+  "schema": "3chocut-questions-v1",
+  "title": "3초컷 상식 문제 은행",
+  "description": "1~20번은 뮤즈 확정 20문제 샘플(정답이 첫 번째 보기), 21~100번은 추가 80문제(15~20자 단문·보기 2~6자·정답 하나). 실제 플레이에서는 보기 순서를 무작위로 섞는다. 문제 수 N은 이 순서대로 앞에서 N개를 사용한다(20/50/100 고정 세트). 같은 스키마의 questions.json으로 교체하면 검수된 세트로 바로 바꿀 수 있다.",
+  "updated": "2026-12-18",
+  "notes": [
+    "1~20: [뮤즈] 20문제 샘플 (Slack #테스트 ts 1797579989.446929) 그대로",
+    "21~100: 추가 80문제 — 문제문 15~20자, 보기 2~6자, 오답은 같은 범주, 연도·수치 암기형·최신 뉴스 제외",
+    "보기 순서는 app.js가 플레이할 때마다 무작위로 섞는다(정답 인덱스도 함께 재계산)."
+  ],
+  "rules": {
+    "timeLimitMs": 3000,
+    "revealMs": 800,
+    "choiceCount": 3,
+    "sets": [
+      20,
+      50,
+      100
+    ],
+    "shuffleChoices": true
+  },
+  "questions": [
+    {
+      "id": 1,
+      "category": "상식",
+      "q": "대한민국의 수도는?",
+      "choices": [
+        "서울",
+        "부산",
+        "인천"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 2,
+      "category": "상식",
+      "q": "1년은 몇 개월인가?",
+      "choices": [
+        "12개월",
+        "10개월",
+        "13개월"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 3,
+      "category": "상식",
+      "q": "무지개는 몇 가지 색인가?",
+      "choices": [
+        "일곱",
+        "다섯",
+        "아홉"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 4,
+      "category": "상식",
+      "q": "올림픽은 몇 년마다 열리나?",
+      "choices": [
+        "4년",
+        "2년",
+        "5년"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 5,
+      "category": "과학",
+      "q": "물의 화학식은?",
+      "choices": [
+        "H2O",
+        "CO2",
+        "O2"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 6,
+      "category": "과학",
+      "q": "태양계에서 가장 큰 행성은?",
+      "choices": [
+        "목성",
+        "토성",
+        "지구"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 7,
+      "category": "과학",
+      "q": "물이 끓는 온도는?",
+      "choices": [
+        "100도",
+        "90도",
+        "80도"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 8,
+      "category": "과학",
+      "q": "사람 염색체는 몇 개인가?",
+      "choices": [
+        "46개",
+        "44개",
+        "48개"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 9,
+      "category": "역사·지리",
+      "q": "한글을 만든 왕은?",
+      "choices": [
+        "세종",
+        "태종",
+        "정조"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 10,
+      "category": "역사·지리",
+      "q": "세계에서 가장 큰 대륙은?",
+      "choices": [
+        "아시아",
+        "아프리카",
+        "유럽"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 11,
+      "category": "역사·지리",
+      "q": "우리나라에서 가장 큰 섬은?",
+      "choices": [
+        "제주도",
+        "울릉도",
+        "거제도"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 12,
+      "category": "역사·지리",
+      "q": "광복절은 몇 월 며칠인가?",
+      "choices": [
+        "8월 15일",
+        "3월 1일",
+        "10월 3일"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 13,
+      "category": "언어",
+      "q": "'사과'의 영어 단어는?",
+      "choices": [
+        "apple",
+        "banana",
+        "grape"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 14,
+      "category": "언어",
+      "q": "'밤'의 반대말은?",
+      "choices": [
+        "낮",
+        "새벽",
+        "저녁"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 15,
+      "category": "언어",
+      "q": "받침이 없는 글자는?",
+      "choices": [
+        "가",
+        "각",
+        "간"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 16,
+      "category": "언어",
+      "q": "'빠르다'의 반대말은?",
+      "choices": [
+        "느리다",
+        "크다",
+        "높다"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 17,
+      "category": "생활",
+      "q": "빨간 신호등의 뜻은?",
+      "choices": [
+        "정지",
+        "출발",
+        "주의"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 18,
+      "category": "생활",
+      "q": "1시간은 몇 분인가?",
+      "choices": [
+        "60분",
+        "90분",
+        "100분"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 19,
+      "category": "생활",
+      "q": "냉장고의 역할은?",
+      "choices": [
+        "음식 보관",
+        "가열",
+        "세탁"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 20,
+      "category": "생활",
+      "q": "빛의 속도는 초속 약 얼마인가?",
+      "choices": [
+        "30만km",
+        "3만km",
+        "300만km"
+      ],
+      "answer": 0,
+      "source": "muse-sample"
+    },
+    {
+      "id": 21,
+      "category": "과학",
+      "q": "태양에서 가장 가까운 행성은?",
+      "choices": [
+        "수성",
+        "금성",
+        "화성"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 22,
+      "category": "역사",
+      "q": "조선을 세운 사람은 누구일까?",
+      "choices": [
+        "이순신",
+        "이성계",
+        "세종대왕"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 23,
+      "category": "지리",
+      "q": "프랑스의 수도는 어디일까요?",
+      "choices": [
+        "런던",
+        "파리",
+        "베를린"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 24,
+      "category": "문화",
+      "q": "우리나라의 국화는 무엇일까?",
+      "choices": [
+        "무궁화",
+        "진달래",
+        "개나리"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 25,
+      "category": "스포츠",
+      "q": "월드컵은 몇 년마다 열리는 대회일까?",
+      "choices": [
+        "2년",
+        "4년",
+        "5년"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 26,
+      "category": "과학",
+      "q": "물이 어는 온도는 섭씨 몇 도?",
+      "choices": [
+        "100도",
+        "0도",
+        "10도"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 27,
+      "category": "지리",
+      "q": "일본의 수도는 어떤 도시일까?",
+      "choices": [
+        "오사카",
+        "도쿄",
+        "교토"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 28,
+      "category": "문화",
+      "q": "세계에서 신도가 가장 많은 종교는?",
+      "choices": [
+        "기독교",
+        "불교",
+        "힌두교"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 29,
+      "category": "과학",
+      "q": "태양계에서 가장 뜨거운 행성은?",
+      "choices": [
+        "수성",
+        "금성",
+        "목성"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 30,
+      "category": "과학",
+      "q": "지구에 있는 유일한 자연 위성은?",
+      "choices": [
+        "달",
+        "화성",
+        "태양"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 31,
+      "category": "역사",
+      "q": "임진왜란 때 왜군을 물리친 해전은?",
+      "choices": [
+        "한산도대첩",
+        "살수대첩",
+        "귀주대첩"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 32,
+      "category": "지리",
+      "q": "호주의 수도는 어떤 도시일까?",
+      "choices": [
+        "시드니",
+        "멜버른",
+        "캔버라"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 33,
+      "category": "문화",
+      "q": "현충일이 있는 달은 몇 월일까?",
+      "choices": [
+        "6월",
+        "8월",
+        "10월"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 34,
+      "category": "스포츠",
+      "q": "축구 경기에서 한 팀 선수는 몇 명?",
+      "choices": [
+        "9명",
+        "11명",
+        "13명"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 35,
+      "category": "과학",
+      "q": "사람 몸에서 가장 큰 장기는?",
+      "choices": [
+        "간",
+        "피부",
+        "심장"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 36,
+      "category": "과학",
+      "q": "소리가 가장 빠르게 전달되는 곳은?",
+      "choices": [
+        "진공",
+        "공기",
+        "철"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 37,
+      "category": "지리",
+      "q": "캐나다의 수도는 어떤 도시일까?",
+      "choices": [
+        "토론토",
+        "오타와",
+        "밴쿠버"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 38,
+      "category": "문화",
+      "q": "삼일절이 있는 달은 몇 월일까?",
+      "choices": [
+        "1월",
+        "3월",
+        "6월"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 39,
+      "category": "과학",
+      "q": "식물이 광합성에 사용하는 기체는?",
+      "choices": [
+        "이산화탄소",
+        "산소",
+        "질소"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 40,
+      "category": "역사",
+      "q": "고구려를 세운 사람은 누구일까?",
+      "choices": [
+        "주몽",
+        "온조",
+        "박혁거세"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 41,
+      "category": "과학",
+      "q": "인간의 정상 체온은 섭씨 몇 도?",
+      "choices": [
+        "32도",
+        "36.5도",
+        "40도"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 42,
+      "category": "지리",
+      "q": "남한에서 가장 높은 산은 무엇?",
+      "choices": [
+        "한라산",
+        "지리산",
+        "설악산"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 43,
+      "category": "문화",
+      "q": "한글날은 몇 월 며칠인가요?",
+      "choices": [
+        "10월 3일",
+        "10월 9일",
+        "11월 9일"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 44,
+      "category": "스포츠",
+      "q": "야구에서 한 팀 수비 인원은?",
+      "choices": [
+        "7명",
+        "9명",
+        "11명"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 45,
+      "category": "과학",
+      "q": "1킬로그램은 몇 그램과 같을까?",
+      "choices": [
+        "100g",
+        "1000g",
+        "10000g"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 46,
+      "category": "과학",
+      "q": "빛의 삼원색에 해당하지 않는 것은?",
+      "choices": [
+        "빨강",
+        "초록",
+        "노랑"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 47,
+      "category": "역사",
+      "q": "백제를 세운 사람은 누구일까?",
+      "choices": [
+        "주몽",
+        "온조",
+        "김알지"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 48,
+      "category": "지리",
+      "q": "남한에서 가장 긴 강은 무엇?",
+      "choices": [
+        "한강",
+        "낙동강",
+        "금강"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 49,
+      "category": "문화",
+      "q": "크리스마스 이브는 며칠일까?",
+      "choices": [
+        "23일",
+        "24일",
+        "25일"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 50,
+      "category": "과학",
+      "q": "지구 대기에서 가장 많은 기체는?",
+      "choices": [
+        "산소",
+        "질소",
+        "이산화탄소"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 51,
+      "category": "과학",
+      "q": "자석의 같은 극끼리 가까워지면?",
+      "choices": [
+        "당긴다",
+        "밀어낸다",
+        "붙는다"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 52,
+      "category": "지리",
+      "q": "세계에서 가장 작은 나라는 어디?",
+      "choices": [
+        "바티칸",
+        "모나코",
+        "싱가포르"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 53,
+      "category": "언어",
+      "q": "한글의 자음은 모두 몇 개일까?",
+      "choices": [
+        "14개",
+        "21개",
+        "24개"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 54,
+      "category": "스포츠",
+      "q": "농구에서 한 팀 경기 인원은?",
+      "choices": [
+        "3명",
+        "5명",
+        "7명"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 55,
+      "category": "과학",
+      "q": "물이 수증기로 바뀌는 현상은?",
+      "choices": [
+        "증발",
+        "응결",
+        "결빙"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 56,
+      "category": "역사",
+      "q": "신라를 세운 사람은 누구일까?",
+      "choices": [
+        "박혁거세",
+        "주몽",
+        "온조"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 57,
+      "category": "과학",
+      "q": "겨울에 창문에 김 서리는 현상은?",
+      "choices": [
+        "증발",
+        "응결",
+        "융해"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 58,
+      "category": "지리",
+      "q": "세계에서 가장 높은 산은 무엇?",
+      "choices": [
+        "에베레스트",
+        "한라산",
+        "킬리만자로"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 59,
+      "category": "언어",
+      "q": "한글의 모음은 모두 몇 개일까?",
+      "choices": [
+        "14개",
+        "19개",
+        "21개"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 60,
+      "category": "과학",
+      "q": "소리의 크기를 나타내는 단위는?",
+      "choices": [
+        "데시벨",
+        "미터",
+        "리터"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 61,
+      "category": "과학",
+      "q": "힘의 크기를 나타내는 단위는 무엇?",
+      "choices": [
+        "뉴턴",
+        "줄",
+        "칼로리"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 62,
+      "category": "역사",
+      "q": "고려를 건국한 사람은 누구일까?",
+      "choices": [
+        "왕건",
+        "강감찬",
+        "정몽주"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 63,
+      "category": "지리",
+      "q": "세계에서 가장 높은 폭포는 어디?",
+      "choices": [
+        "나이아가라",
+        "엔젤폭포",
+        "빅토리아"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 64,
+      "category": "문화",
+      "q": "속담에서 티끌을 모으면 무엇이 될까?",
+      "choices": [
+        "태산",
+        "바다",
+        "구름"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 65,
+      "category": "스포츠",
+      "q": "배구에서 한 팀 경기 인원은?",
+      "choices": [
+        "4명",
+        "6명",
+        "8명"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 66,
+      "category": "과학",
+      "q": "지구의 자전으로 생기는 현상은?",
+      "choices": [
+        "낮과 밤",
+        "계절 변화",
+        "일식"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 67,
+      "category": "지리",
+      "q": "백두산이 걸쳐 있는 두 나라는?",
+      "choices": [
+        "한국·중국",
+        "한국·일본",
+        "중국·러시아"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 68,
+      "category": "문화",
+      "q": "설날에 먹는 음식은 무엇일까?",
+      "choices": [
+        "떡국",
+        "송편",
+        "팥죽"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 69,
+      "category": "과학",
+      "q": "지구의 공전으로 생기는 현상은?",
+      "choices": [
+        "낮과 밤",
+        "계절 변화",
+        "만조"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 70,
+      "category": "과학",
+      "q": "일식이 일어날 때 가려지는 천체는?",
+      "choices": [
+        "달",
+        "태양",
+        "지구"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 71,
+      "category": "역사",
+      "q": "거북선을 만든 조선의 장군은?",
+      "choices": [
+        "이순신",
+        "권율",
+        "김시민"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 72,
+      "category": "지리",
+      "q": "대한민국의 인구가 가장 많은 도시는?",
+      "choices": [
+        "서울",
+        "부산",
+        "인천"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 73,
+      "category": "문화",
+      "q": "추석에 먹는 대표 음식은 무엇?",
+      "choices": [
+        "송편",
+        "떡국",
+        "삼계탕"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 74,
+      "category": "스포츠",
+      "q": "올림픽 오륜기의 고리는 몇 개?",
+      "choices": [
+        "3개",
+        "5개",
+        "7개"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 75,
+      "category": "과학",
+      "q": "월식 때 달을 가리는 천체는?",
+      "choices": [
+        "지구",
+        "태양",
+        "화성"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 76,
+      "category": "과학",
+      "q": "고리가 가장 큰 행성은 무엇일까?",
+      "choices": [
+        "토성",
+        "지구",
+        "수성"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 77,
+      "category": "지리",
+      "q": "우리나라에서 면적이 가장 큰 도는?",
+      "choices": [
+        "경기도",
+        "강원도",
+        "충청도"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 78,
+      "category": "문화",
+      "q": "24절기 중 낮이 가장 긴 날은?",
+      "choices": [
+        "하지",
+        "동지",
+        "춘분"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 79,
+      "category": "과학",
+      "q": "유전 정보를 담고 있는 것은?",
+      "choices": [
+        "DNA",
+        "ATP",
+        "혈액"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 80,
+      "category": "역사",
+      "q": "조선의 마지막 왕은 누구일까?",
+      "choices": [
+        "순종",
+        "고종",
+        "영조"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 81,
+      "category": "과학",
+      "q": "사람의 몸을 이루는 기본 단위는?",
+      "choices": [
+        "세포",
+        "기관",
+        "혈관"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 82,
+      "category": "지리",
+      "q": "자유의 여신상이 있는 도시는?",
+      "choices": [
+        "뉴욕",
+        "워싱턴",
+        "시카고"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 83,
+      "category": "문화",
+      "q": "24절기 중 밤이 가장 긴 날은?",
+      "choices": [
+        "하지",
+        "동지",
+        "추분"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 84,
+      "category": "스포츠",
+      "q": "태권도는 어느 나라 무술일까?",
+      "choices": [
+        "일본",
+        "중국",
+        "한국"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 85,
+      "category": "과학",
+      "q": "소금의 주성분은 무엇일까요?",
+      "choices": [
+        "염화나트륨",
+        "탄산칼슘",
+        "설탕"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 86,
+      "category": "과학",
+      "q": "커피에 들어 있는 각성 성분은?",
+      "choices": [
+        "카페인",
+        "니코틴",
+        "타닌"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 87,
+      "category": "역사",
+      "q": "신라의 수도였던 도시는 어디?",
+      "choices": [
+        "경주",
+        "서울",
+        "개성"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 88,
+      "category": "지리",
+      "q": "피라미드로 유명한 나라는 어디?",
+      "choices": [
+        "이집트",
+        "멕시코",
+        "그리스"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 89,
+      "category": "문화",
+      "q": "12지신 중 첫 번째 동물은?",
+      "choices": [
+        "쥐",
+        "소",
+        "호랑이"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 90,
+      "category": "과학",
+      "q": "전자레인지에 넣으면 위험한 것은?",
+      "choices": [
+        "금속 숟가락",
+        "유리 그릇",
+        "종이컵"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 91,
+      "category": "과학",
+      "q": "컴퓨터에서 1바이트는 몇 비트?",
+      "choices": [
+        "4비트",
+        "8비트",
+        "16비트"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 92,
+      "category": "지리",
+      "q": "만리장성이 있는 나라는 어디?",
+      "choices": [
+        "중국",
+        "인도",
+        "일본"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 93,
+      "category": "문화",
+      "q": "어린 왕자를 쓴 작가는 누구?",
+      "choices": [
+        "생텍쥐페리",
+        "안데르센",
+        "그림형제"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 94,
+      "category": "스포츠",
+      "q": "수영에서 가장 빠른 영법은 무엇?",
+      "choices": [
+        "자유형",
+        "평영",
+        "접영"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 95,
+      "category": "과학",
+      "q": "시계가 한 바퀴 도는 각도는?",
+      "choices": [
+        "90도",
+        "180도",
+        "360도"
+      ],
+      "answer": 2,
+      "source": "extra"
+    },
+    {
+      "id": 96,
+      "category": "역사",
+      "q": "대한민국 초대 대통령은 누구?",
+      "choices": [
+        "이승만",
+        "박정희",
+        "김구"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 97,
+      "category": "과학",
+      "q": "삼각형의 세 내각의 합은 몇 도?",
+      "choices": [
+        "90도",
+        "180도",
+        "360도"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 98,
+      "category": "지리",
+      "q": "에펠탑이 서 있는 나라는 어디?",
+      "choices": [
+        "이탈리아",
+        "프랑스",
+        "스페인"
+      ],
+      "answer": 1,
+      "source": "extra"
+    },
+    {
+      "id": 99,
+      "category": "문화",
+      "q": "모나리자를 그린 화가는 누구?",
+      "choices": [
+        "다빈치",
+        "미켈란젤로",
+        "고흐"
+      ],
+      "answer": 0,
+      "source": "extra"
+    },
+    {
+      "id": 100,
+      "category": "과학",
+      "q": "가장 작은 소수는 무엇일까?",
+      "choices": [
+        "1",
+        "2",
+        "3"
+      ],
+      "answer": 1,
+      "source": "extra"
+    }
+  ]
+}

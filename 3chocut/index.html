@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>3초컷 — 3초 안에 푸는 3지선다 상식 퀴즈</title>
+<meta name="description" content="3초 안에 못 풀면 끝! 15~20자 상식 단문을 3지선다로, 문제당 3초. 20·50·100문제 타임어택 상식 퀴즈.">
+<meta name="theme-color" content="#070912">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23d8ff3e'/%3E%3Ctext x='50' y='73' font-size='66' font-weight='900' text-anchor='middle' fill='%23101400' font-family='Arial, sans-serif'%3E3%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+
+  <!-- ───────────────────────── 홈 ───────────────────────── -->
+  <section id="screen-home" class="screen screen-home is-active" aria-label="홈">
+    <div class="home-glow" aria-hidden="true"></div>
+
+    <header class="brand">
+      <div class="brand-badge" aria-hidden="true">⚡</div>
+      <h1 class="brand-name"><span class="brand-accent">3초</span>컷</h1>
+      <p class="brand-tagline">3초 안에 못 풀면 끝나는 3지선다 상식 배틀</p>
+    </header>
+
+    <section class="home-rules" aria-label="게임 규칙">
+      <span class="rule-pill">15~20자 단문</span>
+      <span class="rule-pill">문제당 3초</span>
+      <span class="rule-pill">정답 0.8초 반짝</span>
+    </section>
+
+    <section class="count-select" aria-label="문제 수 선택">
+      <p class="select-label">문제 수를 골라 시작하세요</p>
+
+      <button type="button" class="count-btn count-btn--20" data-count="20">
+        <span class="count-main"><strong>20</strong><span class="count-unit">문제</span></span>
+        <span class="count-sub">가볍게 한 판 · 약 1분 20초</span>
+        <span class="count-arrow" aria-hidden="true">→</span>
+      </button>
+
+      <button type="button" class="count-btn count-btn--50" data-count="50">
+        <span class="count-main"><strong>50</strong><span class="count-unit">문제</span></span>
+        <span class="count-sub">제대로 실력 발휘 · 약 3분 10초</span>
+        <span class="count-arrow" aria-hidden="true">→</span>
+      </button>
+
+      <button type="button" class="count-btn count-btn--100" data-count="100">
+        <span class="count-main"><strong>100</strong><span class="count-unit">문제</span></span>
+        <span class="count-sub">진짜 고수 도전 · 약 6분 20초</span>
+        <span class="count-arrow" aria-hidden="true">→</span>
+      </button>
+    </section>
+
+    <footer class="home-foot">
+      <span id="bankStatus">문제를 불러오는 중…</span>
+    </footer>
+  </section>
+
+  <!-- ───────────────────────── 카운트다운 ───────────────────────── -->
+  <section id="screen-countdown" class="screen screen-countdown" aria-live="polite" aria-label="시작 카운트다운">
+    <p class="cd-sub" id="cdSub">20문제 · 3초 타임어택</p>
+    <div class="cd-num" id="cdNum">3</div>
+    <p class="cd-hint">집중하세요. 곧 시작합니다</p>
+  </section>
+
+  <!-- ───────────────────────── 퀴즈 ───────────────────────── -->
+  <section id="screen-quiz" class="screen screen-quiz" aria-label="퀴즈">
+    <header class="quiz-head">
+      <div class="quiz-progress-text"><span id="qIndex">1</span><span class="slash">/</span><span id="qTotal">20</span></div>
+      <div class="set-chip" id="setBadge">20문제</div>
+    </header>
+
+    <div class="overall-bar" aria-hidden="true"><div class="overall-fill" id="progressFill"></div></div>
+
+    <div class="timer-row">
+      <div class="timer-bar" id="timerWrap"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="timer-num" id="timerNum" aria-hidden="true">3</div>
+    </div>
+
+    <div class="quiz-body">
+      <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+      <h2 class="question" id="questionText"></h2>
+      <div class="choices" id="choices" role="group" aria-label="보기"></div>
+    </div>
+
+    <footer class="quiz-hint">클릭·터치 또는 키보드 1·2·3 · 3초가 지나면 자동으로 넘어가요</footer>
+  </section>
+
+  <!-- ───────────────────────── 결과 ───────────────────────── -->
+  <section id="screen-result" class="screen screen-result" aria-label="결과">
+    <header class="result-head">
+      <p class="result-kicker">완주 완료!</p>
+      <h2 class="result-title">3초컷 <span id="resSet">20문제</span> 결과</h2>
+    </header>
+
+    <section class="score-card">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-rate"><span id="resRate">0</span><small>%</small></div>
+          <div class="ring-sub" id="resCorrect">0 / 20 정답</div>
+        </div>
+      </div>
+      <p class="score-msg" id="resMsg">…</p>
+    </section>
+
+    <section class="stats" aria-label="기록 요약">
+      <div class="stat">
+        <span class="stat-label">평균 반응속도</span>
+        <strong class="stat-value" id="resAvg">—</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">총 소요 시간</span>
+        <strong class="stat-value" id="resTime">0분 0초</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">예상 순위<sup>*</sup></span>
+        <strong class="stat-value" id="resRank">상위 50%</strong>
+      </div>
+    </section>
+
+    <section class="hall" aria-label="명예의 전당">
+      <div class="hall-head">
+        <h3>🏆 명예의 전당</h3>
+        <span class="hall-set" id="hallSet">20문제</span>
+      </div>
+
+      <div class="reg-row">
+        <input id="nickInput" class="nick-input" type="text" maxlength="12" placeholder="닉네임 (최대 12자)"
+               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="닉네임">
+        <button type="button" class="reg-btn" id="regBtn">기록 등록</button>
+      </div>
+      <p class="reg-msg" id="regMsg" role="status"></p>
+
+      <div class="lb-head" aria-hidden="true"><span>순위</span><span>닉네임</span><span>정답률</span><span>반응</span></div>
+      <ol class="lb-list" id="lbList"></ol>
+    </section>
+
+    <div class="result-actions">
+      <button type="button" class="btn-share" id="shareBtn">결과 공유하기 <span aria-hidden="true">🔗</span></button>
+      <div class="btn-row">
+        <button type="button" class="btn-ghost" id="retryBtn">같은 문제 수로 다시 도전</button>
+        <button type="button" class="btn-ghost" id="homeBtn">처음으로</button>
+      </div>
+    </div>
+
+    <footer class="fineprint">
+      * 예상 순위는 프로토타입 추정치입니다. 명예의 전당 기록은 이 브라우저에만 저장됩니다.
+    </footer>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>
