@@ -963,13 +963,52 @@ function buildRandomDeck(count) {
 }
 
 
+const DB_URL = 'https://chocut-rank-default-rtdb.firebaseio.com';
+let remoteDailyRows = [];
+
 function getTodayKey() {
-  const now = new Date();
-  const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000) + (now.getTimezoneOffset() * 60 * 1000));
-  const y = kst.getFullYear();
-  const m = String(kst.getMonth() + 1).padStart(2, '0');
-  const d = String(kst.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function encodeNickKey(nick) {
+  return encodeURIComponent(nick.trim().toLowerCase()).replace(/[.]/g, '%2E');
+}
+
+async function fetchRemoteDailyBoard() {
+  const today = getTodayKey();
+  try {
+    const res = await fetch(`${DB_URL}/daily/${today}.json`);
+    if (!res.ok) return remoteDailyRows;
+    const data = await res.json();
+    if (!data || typeof data !== 'object') {
+      remoteDailyRows = [];
+      return remoteDailyRows;
+    }
+    remoteDailyRows = Object.values(data)
+      .filter(r => r && typeof r.name === 'string' && typeof r.score === 'number')
+      .sort((a, b) => (b.score - a.score) || ((b.acc || 0) - (a.acc || 0)) || ((a.ts || 0) - (b.ts || 0)));
+    return remoteDailyRows;
+  } catch (e) {
+    return remoteDailyRows;
+  }
+}
+
+async function saveRemoteScore(entry) {
+  const today = getTodayKey();
+  const key = encodeNickKey(entry.name);
+  try {
+    await fetch(`${DB_URL}/daily/${today}/${key}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: entry.name,
+        score: entry.score,
+        acc: entry.acc,
+        count: entry.count,
+        ts: entry.ts || Date.now()
+      })
+    });
+  } catch (e) {}
 }
 
 function seededRand(seed) {
@@ -1002,9 +1041,13 @@ function getDailyBoard() {
     userEntries = JSON.parse(localStorage.getItem('3chocut_daily_' + today) || '[]');
   } catch (e) { userEntries = []; }
 
-  const bots = getDailySeedChallengers(today);
-  const combined = bots.concat(userEntries.map(u => ({ ...u, isBot: false })));
-  combined.sort((a, b) => b.score - a.score);
+  let combined = [];
+  if (remoteDailyRows.length > 0) {
+    combined = remoteDailyRows.slice();
+  } else {
+    combined = userEntries.slice();
+  }
+  combined.sort((a, b) => (b.score - a.score) || ((b.acc || 0) - (a.acc || 0)));
   return { today, combined, userEntries };
 }
 
@@ -1041,13 +1084,11 @@ function computePercentile(board, targetScore) {
 function isNickTaken(nick) {
   const norm = nick.trim().toLowerCase();
   if (!norm) return true;
+  if (isUnlimitedUser(nick)) return false;
+  if (remoteDailyRows.some(r => (r.name || '').trim().toLowerCase() === norm)) return true;
   let currentMine = '';
   try { currentMine = (localStorage.getItem('3chocut_player_name') || '').trim().toLowerCase(); } catch (e) {}
   if (currentMine && norm === currentMine) return false;
-
-  const today = getTodayKey();
-  const botNames = getDailySeedChallengers(today).map(b => b.name.trim().toLowerCase());
-  if (botNames.includes(norm)) return true;
 
   try {
     const used = JSON.parse(localStorage.getItem('3chocut_used_nicks') || '[]').map(n => String(n).trim().toLowerCase());
@@ -1098,31 +1139,37 @@ function loadLobby() {
   });
 
 
-  const { today, combined, userEntries } = getDailyBoard();
-  document.getElementById('daily-date-lbl').textContent = today;
-  renderPodium('lobby-podium', combined);
-  const pctEl = document.getElementById('lobby-my-pct');
-  if (userEntries.length) {
-    const myBest = Math.max(...userEntries.map(u => u.score));
-    const stat = computePercentile(combined, myBest);
-    pctEl.innerHTML = `<span>오늘 내 최고 <strong>${myBest.toLocaleString()}점</strong> (${stat.rank}위 / ${stat.total}명)</span><span class="pct-badge">상위 ${stat.pct}%</span>`;
-  } else {
-    pctEl.innerHTML = `<span>오늘 내 최고 순위</span><span class="pct-badge" style="color:var(--muted);">첫 판 도전 대기</span>`;
+  function renderLobbyRankings() {
+    const { today, combined, userEntries } = getDailyBoard();
+    document.getElementById('daily-date-lbl').textContent = today;
+    renderPodium('lobby-podium', combined);
+    const pctEl = document.getElementById('lobby-my-pct');
+    const curNick = (document.getElementById('player-name').value || '').trim().toLowerCase();
+    const myRemote = combined.filter(r => (r.name || '').trim().toLowerCase() === curNick);
+    const myScores = myRemote.length ? myRemote : userEntries;
+    if (myScores.length && combined.length) {
+      const myBest = Math.max(...myScores.map(u => u.score));
+      const stat = computePercentile(combined, myBest);
+      pctEl.innerHTML = `<span>오늘 내 최고 <strong>${myBest.toLocaleString()}점</strong> (${stat.rank}위 / ${stat.total}명)</span><span class="pct-badge">상위 ${stat.pct}%</span>`;
+    } else {
+      pctEl.innerHTML = `<span>오늘 전체 도전자 <strong>${combined.length}명</strong></span><span class="pct-badge" style="color:var(--muted);">도전 대기</span>`;
+    }
+
+    const listEl = document.getElementById('hof-list');
+    if (!combined.length) {
+      listEl.innerHTML = '<div class="hof-row" style="justify-content:center; color:var(--muted);">오늘 아직 도전자가 없어요. 첫 1위를 차지하세요!</div>';
+    } else {
+      listEl.innerHTML = combined.slice(0, 5).map((r, i) => `
+        <div class="hof-row">
+          <div><span class="hof-rank">#${i + 1}</span><strong>${escapeHtml(r.name)}</strong> <span style="color:var(--muted);">(${r.count || 20}문제)</span></div>
+          <div style="font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--gold);">${r.score.toLocaleString()}점 · ${r.acc || 0}%</div>
+        </div>
+      `).join('');
+    }
   }
 
-  let hof = [];
-  try { hof = JSON.parse(localStorage.getItem('3chocut_hof_v1') || '[]'); } catch (e) { hof = []; }
-  const listEl = document.getElementById('hof-list');
-  if (!hof.length) {
-    listEl.innerHTML = '<div class="hof-row" style="justify-content:center; color:var(--muted);">아직 기록이 없어요. 첫 기록을 세워보세요!</div>';
-  } else {
-    listEl.innerHTML = hof.slice(0, 5).map((r, i) => `
-      <div class="hof-row">
-        <div><span class="hof-rank">#${i + 1}</span><strong>${escapeHtml(r.name)}</strong> <span style="color:var(--muted);">(${r.count}문제)</span></div>
-        <div style="font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--gold);">${r.score.toLocaleString()}점 · ${r.acc}%</div>
-      </div>
-    `).join('');
-  }
+  renderLobbyRankings();
+  fetchRemoteDailyBoard().then(() => renderLobbyRankings());
 }
 
 function escapeHtml(str) {
@@ -1399,13 +1446,21 @@ function finishGame() {
     localStorage.setItem('3chocut_daily_' + today, JSON.stringify(dailyArr));
   } catch (e) {}
 
-  const { combined } = getDailyBoard();
-  const stat = computePercentile(combined, score);
-  document.getElementById('result-rank-text').innerHTML = `오늘 데일리 <strong>${stat.rank}위</strong> / ${stat.total}명`;
-  document.getElementById('result-pct-badge').textContent = `상위 ${stat.pct}%`;
-  renderPodium('result-podium', combined);
+  function renderResultBoard(board) {
+    const stat = computePercentile(board, score);
+    document.getElementById('result-rank-text').innerHTML = `오늘 전체 <strong>${stat.rank}위</strong> / ${stat.total}명`;
+    document.getElementById('result-pct-badge').textContent = `상위 ${stat.pct}%`;
+    renderPodium('result-podium', board);
+  }
 
+  renderResultBoard(getDailyBoard().combined);
   showScreen('result-screen');
+
+  saveRemoteScore({ name: playerName, score, acc, count: deck.length, ts: Date.now() })
+    .then(() => fetchRemoteDailyBoard())
+    .then(board => {
+      if (board && board.length) renderResultBoard(board);
+    });
 }
 
 document.querySelectorAll('.mode-btn').forEach(btn => {
