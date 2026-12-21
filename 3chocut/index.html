@@ -1549,8 +1549,8 @@ function getSharePayload() {
   const accTxt = document.getElementById('res-acc').textContent || '0%';
   const rankTxt = document.getElementById('result-rank-text').textContent || '';
   const pctTxt = document.getElementById('result-pct-badge').textContent || '';
-  const url = 'https://pju4113.github.io/pickle-office/3chocut/';
-  const text = `⚡ [3초컷] ${name}님의 기록: ${sc} (정답률 ${accTxt} · ${rankTxt} · ${pctTxt})\n대한민국 최고의 브레인은 누구? 지금 도전해 보세요!\n${url}`;
+  const url = 'https://pickle.com/s/jiYAn_1GMtop8REChOAirw';
+  const text = `⚡ [3초컷] ${name}님의 기록: ${sc} (정답률 ${accTxt} · ${rankTxt} · ${pctTxt})\n대한민국 최고의 브레인은 누구? 지금 도전해 보세요!\n▶ 피클 미니앱: https://pickle.com/s/jiYAn_1GMtop8REChOAirw\n▶ 웹 통합 랭킹: https://pju4113.github.io/pickle-office/3chocut/`;
   return { name, sc, accTxt, rankTxt, pctTxt, url, text };
 }
 
@@ -1599,7 +1599,7 @@ function buildShareCardDataUrl(p) {
   ctx.fillRect(120, 680, 660, 88);
   ctx.fillStyle = '#00E5FF';
   ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('pju4113.github.io/pickle-office/3chocut/', 450, 734);
+  ctx.fillText('pickle.com/s/jiYAn_1GMtop8REChOAirw', 450, 734);
 
   return c.toDataURL('image/png');
 }
