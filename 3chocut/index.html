@@ -1545,7 +1545,7 @@ document.getElementById('quit-btn').addEventListener('click', () => {
 
 function getSharePayload() {
   const name = (document.getElementById('player-name').value || '플레이어').trim();
-  const sc = document.getElementById('res-score').textContent || '0점';
+  const sc = (document.getElementById('result-score')?.textContent || '0점') || '0점';
   const accTxt = document.getElementById('res-acc').textContent || '0%';
   const rankTxt = document.getElementById('result-rank-text').textContent || '';
   const pctTxt = document.getElementById('result-pct-badge').textContent || '';
