@@ -1570,35 +1570,29 @@ function buildShareCardDataUrl(p) {
   ctx.strokeRect(36, 36, 828, 828);
 
   ctx.fillStyle = '#00E5FF';
-  ctx.font = 'bold 54px sans-serif';
+  ctx.font = 'bold 56px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('⚡ 3초컷', 450, 140);
+  ctx.fillText('⚡ 3초컷', 450, 180);
 
   ctx.fillStyle = '#9AA4BF';
-  ctx.font = '26px sans-serif';
-  ctx.fillText('대한민국 최고의 브레인은 누구?', 450, 188);
+  ctx.font = '28px sans-serif';
+  ctx.fillText('대한민국 최고의 브레인은 누구?', 450, 232);
 
   ctx.fillStyle = '#FFD166';
-  ctx.font = 'bold 38px sans-serif';
-  ctx.fillText(p.name + '님의 오늘 기록', 450, 290);
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText(p.name + '님의 오늘 기록', 450, 355);
 
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 104px sans-serif';
-  ctx.fillText(p.sc, 450, 430);
+  ctx.font = 'bold 112px sans-serif';
+  ctx.fillText(p.sc, 450, 500);
 
   ctx.fillStyle = '#2EE59D';
-  ctx.font = 'bold 42px sans-serif';
-  ctx.fillText(`${p.pctTxt}  ·  ${p.rankTxt}`, 450, 520);
+  ctx.font = 'bold 44px sans-serif';
+  ctx.fillText(`${p.pctTxt}  ·  ${p.rankTxt}`, 450, 600);
 
   ctx.fillStyle = '#CBD5E1';
   ctx.font = '32px sans-serif';
-  ctx.fillText(`정답률 ${p.accTxt}  |  ${getTodayKey()}`, 450, 600);
-
-  ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
-  ctx.fillRect(120, 680, 660, 88);
-  ctx.fillStyle = '#00E5FF';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('pickle.com/s/jiYAn_1GMtop8REChOAirw', 450, 734);
+  ctx.fillText(`정답률 ${p.accTxt}  |  ${getTodayKey()}`, 450, 685);
 
   return c.toDataURL('image/png');
 }
