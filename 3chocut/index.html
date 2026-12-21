@@ -857,6 +857,11 @@ body.flash-wrong {
         <div id="wrong-list" class="wrong-list"></div>
       </div>
 
+            <div style="display:flex; gap:8px; margin-bottom:4px;">
+        <button id="share-text-btn" type="button" class="secondary-btn" style="flex:1; min-height:46px; border-color:rgba(0,229,255,0.45); color:var(--cyan); font-size:14px;">📤 기록 공유하기</button>
+        <button id="share-img-btn" type="button" class="secondary-btn" style="flex:1; min-height:46px; border-color:rgba(255,209,102,0.45); color:var(--gold); font-size:14px;">🖼️ 인증샷 저장</button>
+      </div>
+      <div id="share-toast" style="font-size:12px; color:var(--green); min-height:16px; text-align:center;"></div>
       <div id="result-limit-err" style="font-size:12px; color:var(--red); min-height:16px; text-align:center;"></div>
       <div class="btn-row">
         <button id="retry-btn" type="button" class="primary-btn" style="font-size:18px; min-height:50px;">새 랜덤 재도전</button>
@@ -1535,6 +1540,105 @@ document.getElementById('quit-btn').addEventListener('click', () => {
   document.getElementById('cd-overlay').classList.add('hidden');
   loadLobby();
   showScreen('lobby-screen');
+});
+
+
+function getSharePayload() {
+  const name = (document.getElementById('player-name').value || '플레이어').trim();
+  const sc = document.getElementById('res-score').textContent || '0점';
+  const accTxt = document.getElementById('res-acc').textContent || '0%';
+  const rankTxt = document.getElementById('result-rank-text').textContent || '';
+  const pctTxt = document.getElementById('result-pct-badge').textContent || '';
+  const url = 'https://pju4113.github.io/pickle-office/3chocut/';
+  const text = `⚡ [3초컷] ${name}님의 기록: ${sc} (정답률 ${accTxt} · ${rankTxt} · ${pctTxt})\n대한민국 최고의 브레인은 누구? 지금 도전해 보세요!\n${url}`;
+  return { name, sc, accTxt, rankTxt, pctTxt, url, text };
+}
+
+function buildShareCardDataUrl(p) {
+  const c = document.createElement('canvas');
+  c.width = 900;
+  c.height = 900;
+  const ctx = c.getContext('2d');
+
+  const bg = ctx.createLinearGradient(0, 0, 900, 900);
+  bg.addColorStop(0, '#0B0E17');
+  bg.addColorStop(1, '#161C2E');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 900, 900);
+
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, 828, 828);
+
+  ctx.fillStyle = '#00E5FF';
+  ctx.font = 'bold 54px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚡ 3초컷', 450, 140);
+
+  ctx.fillStyle = '#9AA4BF';
+  ctx.font = '26px sans-serif';
+  ctx.fillText('대한민국 최고의 브레인은 누구?', 450, 188);
+
+  ctx.fillStyle = '#FFD166';
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText(p.name + '님의 오늘 기록', 450, 290);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 104px sans-serif';
+  ctx.fillText(p.sc, 450, 430);
+
+  ctx.fillStyle = '#2EE59D';
+  ctx.font = 'bold 42px sans-serif';
+  ctx.fillText(`${p.pctTxt}  ·  ${p.rankTxt}`, 450, 520);
+
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = '32px sans-serif';
+  ctx.fillText(`정답률 ${p.accTxt}  |  ${getTodayKey()}`, 450, 600);
+
+  ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+  ctx.fillRect(120, 680, 660, 88);
+  ctx.fillStyle = '#00E5FF';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('pju4113.github.io/pickle-office/3chocut/', 450, 734);
+
+  return c.toDataURL('image/png');
+}
+
+document.getElementById('share-text-btn').addEventListener('click', async () => {
+  const p = getSharePayload();
+  const toast = document.getElementById('share-toast');
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: '3초컷 - 내 기록 공유', text: p.text, url: p.url });
+      if (toast) toast.textContent = '공유 시트를 열었어요!';
+      return;
+    } catch (e) {}
+  }
+  try {
+    await navigator.clipboard.writeText(p.text);
+    if (toast) toast.textContent = '기록 문구와 링크가 복사되었어요! 원하는 곳에 붙여넣으세요.';
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = p.text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (toast) toast.textContent = '기록 문구와 링크가 복사되었어요!';
+  }
+});
+
+document.getElementById('share-img-btn').addEventListener('click', () => {
+  const p = getSharePayload();
+  const dataUrl = buildShareCardDataUrl(p);
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `3chocut_${getTodayKey()}_${p.name}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  const toast = document.getElementById('share-toast');
+  if (toast) toast.textContent = '인증샷 이미지가 준비되었어요!';
 });
 
 loadLobby();
