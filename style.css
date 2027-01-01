@@ -330,6 +330,173 @@ main {
   text-overflow: ellipsis;
 }
 
+/* ── KPI 카드(요약 4칸 + 현금화 가능) ───────── */
+.kpi-card {
+  margin-top: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.kpi-card .kpi {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.cash-mini {
+  display: block;
+  width: 100%;
+  padding: 12px 14px 14px;
+  border-top: 1px dashed var(--line);
+  text-align: left;
+  transition: background 0.16s ease;
+}
+
+.cash-mini[hidden] {
+  display: none;
+}
+
+.cash-mini:active {
+  background: #f8fbf7;
+}
+
+.cash-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cash-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 11px;
+  background: var(--mint);
+  font-size: 15px;
+}
+
+.cash-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.cash-title strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--mint-ink);
+}
+
+.cash-title small {
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cash-total {
+  flex: none;
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cash-total small {
+  margin-left: 1px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.cash-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cash-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 4px 6px;
+  border-radius: 11px;
+  background: #f7f5ef;
+}
+
+.cash-cell em {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.cash-cell b {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cash-cell b small {
+  margin-left: 1px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.cash-prog {
+  display: block;
+  margin-top: 10px;
+}
+
+.cash-prog-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.cash-prog-head b {
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-prog-track {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #eef1ea;
+  overflow: hidden;
+}
+
+.cash-prog-track span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7bc49a, #b6e3c8);
+}
+
 /* ── 섹션 헤더 ─────────────────────────────── */
 .section-head {
   display: flex;
@@ -1657,6 +1824,217 @@ main {
   opacity: 0.7;
 }
 
+/* ── 현금화 가능 수익 ─────────────────────── */
+.rev-cash {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--mint);
+  text-align: left;
+  transition: transform 0.16s ease;
+}
+
+.rev-cash:active {
+  transform: scale(0.985);
+}
+
+.rev-cash-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 15px;
+}
+
+.rev-cash-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.rev-cash-text strong {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--mint-ink);
+}
+
+.rev-cash-text small {
+  font-size: 9px;
+  color: var(--mint-ink);
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rv-cash-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--mint);
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--mint-ink);
+  transition: transform 0.16s ease;
+}
+
+.rv-cash-link strong {
+  font-size: 12.5px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-cash-link:active {
+  transform: scale(0.99);
+}
+
+.cs-emoji {
+  background: var(--mint);
+}
+
+.cs-hero {
+  border-color: #d6ecdd;
+  background: linear-gradient(160deg, #e9f7ef 0%, #fdfcf7 100%);
+}
+
+.cs-hero .rv-hero-label {
+  color: var(--mint-ink);
+}
+
+.cs-prog {
+  height: 8px;
+  margin: 6px 0 10px;
+  border-radius: 999px;
+  background: #e9efe9;
+  overflow: hidden;
+}
+
+.cs-prog span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7bc49a, #b6e3c8);
+}
+
+.cs-trip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.cs-trip-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: #f6f3ea;
+}
+
+.cs-trip-grid span {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.cs-trip-grid strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-cell.is-noncash {
+  background: var(--cream);
+  transition: transform 0.16s ease;
+}
+
+.rv-cell.is-noncash span,
+.rv-cell.is-noncash strong {
+  color: var(--cream-ink);
+}
+
+.rv-cell.is-noncash strong small {
+  color: var(--cream-ink);
+  opacity: 0.7;
+}
+
+.rv-cell.is-noncash .rv-cell-chev {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.6;
+}
+
+.rv-cell.is-noncash:active {
+  transform: scale(0.97);
+}
+
+.cs-noncash .rv-line-label {
+  color: var(--ink-soft);
+}
+
+.cs-panels {
+  margin-top: 5px;
+}
+
+.cs-panels summary {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--sky-ink);
+  cursor: pointer;
+}
+
+.cs-panel-list {
+  margin-top: 5px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: #faf8f2;
+}
+
+.cs-panel-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid #f0ece2;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.cs-panel-list div:last-child {
+  border-bottom: 0;
+}
+
+.cs-panel-list span em {
+  font-style: normal;
+  font-size: 8.5px;
+  color: var(--muted);
+}
+
+.cs-panel-list b {
+  flex: none;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .load-error {
   margin-top: 14px;
   padding: 18px;
@@ -1689,4 +2067,6 @@ main {
   .kpi-value { font-size: 16px; }
   .ch-name { font-size: 12px; }
   .ch-lines li { font-size: 10.3px; }
+  .cash-total { font-size: 16.5px; }
+  .cash-cell b { font-size: 11px; }
 }

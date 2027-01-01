@@ -26,6 +26,10 @@
     "검수 대기": "is-review",
   };
 
+  // 현금화 가능 영역: 사용 가능(초록) · 확정·지급 대기(보라) · 검수 대기(노랑)
+  const CASH_STATUS_CLASS = { usable: "is-paid", pending: "is-confirmed", review: "is-review", expected: "is-expected" };
+  const CASH_SHORT = { npay: "네이버페이", three_hours: "세시간전", survey: "설문 패널", momoyeo: "모두모여" };
+
   const mmdd = (d) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ""));
     return m ? `${Number(m[2])}/${Number(m[3])}` : String(d || "");
@@ -40,6 +44,7 @@
     $("greeting").textContent = data.greeting || "오늘도 잘 돌아가고 있어요.";
 
     renderKpi(data.kpis || []);
+    renderCashTop(data.revenue || {});
     renderChannels(data.channels || []);
     renderTimeline(data.timeline || []);
     renderUpcoming(data.upcoming || []);
@@ -65,6 +70,39 @@
 
     const revCard = $("kpi").querySelector('[data-action="revenue"]');
     if (revCard) revCard.addEventListener("click", () => openRevenueSheet());
+  }
+
+  function renderCashTop(rev) {
+    const btn = $("cash-mini");
+    if (!btn) return;
+    const c = rev.cashable;
+    if (!c || typeof c.total !== "number") {
+      btn.hidden = true;
+      return;
+    }
+    const th = c.threehours || {};
+    const picks = ["npay", "three_hours", "survey", "momoyeo"]
+      .map((id) => (c.items || []).find((it) => it.id === id))
+      .filter((it) => it && Number(it.value) > 0);
+    const pct = Math.max(0, Math.min(100, Number(th.progress_pct) || 0));
+    btn.hidden = false;
+    btn.innerHTML = `
+      <span class="cash-top">
+        <span class="cash-ico" aria-hidden="true">💵</span>
+        <span class="cash-title">
+          <strong>현금화 가능</strong>
+          <small>확정·보유 기준 · 세시간전 예상 ${fmt(Number(th.expected) || 0)}원 별도</small>
+        </span>
+        <span class="cash-total">${fmt(c.total)}<small>원</small><i class="kpi-chev" aria-hidden="true">›</i></span>
+      </span>
+      <span class="cash-grid">
+        ${picks.map((p) => `<span class="cash-cell"><em>${esc(CASH_SHORT[p.id] || p.label)}</em><b>${fmt(Number(p.value))}<small>원</small></b></span>`).join("")}
+      </span>
+      ${Number(th.min_withdraw) > 0 ? `
+      <span class="cash-prog">
+        <span class="cash-prog-head"><span>세시간전 출금</span><b>${fmt(Number(th.withdrawable) || 0)} / ${fmt(Number(th.min_withdraw))}원 · ${pct}%</b></span>
+        <span class="cash-prog-track"><span style="width:${pct}%"></span></span>
+      </span>` : ""}`;
   }
 
   function renderChannels(channels) {
@@ -259,7 +297,20 @@
       )
       .join("");
 
+    const cash = rev.cashable;
+    const cashBtn = cash && typeof cash.total === "number"
+      ? `<button class="rev-cash" type="button" data-cash-open="1" aria-label="현금화 가능 수익 상세 열기">
+          <span class="rev-cash-ico" aria-hidden="true">💵</span>
+          <span class="rev-cash-text">
+            <strong>현금화 가능 ${fmt(cash.total)}원</strong>
+            <small>바로 사용 ${fmt(Number(cash.usable_total) || 0)} · 확정·지급 대기 ${fmt(Number(cash.pending_total) || 0)} · 탭하면 상세</small>
+          </span>
+          <span class="strip-more" aria-hidden="true">›</span>
+        </button>`
+      : "";
+
     $("revenue").innerHTML = `
+      ${cashBtn}
       <div class="rev-head">
         <div class="rev-total">${total === null ? "—" : fmt(total)}<small>원</small></div>
         <div class="rev-cap">전체 누적(포인트·상품권·식비 포함)<br>이번 달 ${month === null ? "—" : fmt(month) + "원"} · 오늘 ${today === null ? "—" : fmt(today) + "원"}</div>
@@ -277,6 +328,9 @@
         const p = platforms.find((x) => x.id === btn.dataset.platId);
         if (p) openPlatformSheet(p, { fromRevenueSheet: false });
       });
+    });
+    $("revenue").querySelectorAll("[data-cash-open]").forEach((btn) => {
+      btn.addEventListener("click", () => openCashableSheet());
     });
   }
 
@@ -490,6 +544,15 @@
         </div>`
       : "";
 
+    // 현금화 가능 요약으로 바로가기
+    const cash = rev.cashable;
+    const cashLink = cash && typeof cash.total === "number"
+      ? `<button class="rv-cash-link" type="button" data-rv-cash="1" aria-label="현금화 가능 수익 상세 열기">
+          <span>💵 현금화 가능 수익</span>
+          <strong>${fmt(cash.total)}원 ›</strong>
+        </button>`
+      : "";
+
     presentSheet(`
       <div class="sheet-head">
         <span class="sheet-emoji rv-emoji" aria-hidden="true">💰</span>
@@ -518,6 +581,8 @@
         }
       </div>
 
+      ${cashLink}
+
       ${groups.length ? `<div class="rv-block"><div class="rv-block-head">구분별</div>${bars}</div>` : ""}
       ${sections.join("")}
       ${platformSec}
@@ -543,6 +608,10 @@
         const p = platforms.find((x) => x.id === btn.dataset.platId);
         if (p) openPlatformSheet(p, { fromRevenueSheet: true });
       });
+    });
+
+    sheet.querySelectorAll("[data-rv-cash]").forEach((el) => {
+      el.addEventListener("click", () => openCashableSheet());
     });
 
     if (opts.focus === "meal") {
@@ -601,6 +670,128 @@
     if (backBtn) backBtn.addEventListener("click", () => openRevenueSheet());
     const allBtn = sheet.querySelector("[data-plat-all]");
     if (allBtn) allBtn.addEventListener("click", () => openRevenueSheet());
+  }
+
+  /* ── 현금화 가능 상세 시트 ─────────────── */
+  function openCashableSheet() {
+    const c = state.data?.revenue?.cashable;
+    if (!c) return;
+    const th = c.threehours || {};
+    const items = c.items || [];
+    const usable = items.filter((it) => it.status_key === "usable");
+    const pending = items.filter((it) => it.status_key !== "usable");
+    const pct = Math.max(0, Math.min(100, Number(th.progress_pct) || 0));
+
+    const row = (it) => {
+      const v = Number(it.value) || 0;
+      const cls = CASH_STATUS_CLASS[it.status_key] || "";
+      const panels = Array.isArray(it.panels) && it.panels.length
+        ? `<details class="cs-panels">
+            <summary>패널 ${it.panels.length}곳 보유 내역 보기</summary>
+            <div class="cs-panel-list">
+              ${it.panels.map((p) => `<div><span>${esc(p.name)}${p.note ? ` <em>${esc(p.note)}</em>` : ""}</span><b>${fmt(p.value)}${esc(p.unit || "P")}</b></div>`).join("")}
+            </div>
+          </details>`
+        : "";
+      return `
+        <div class="rv-line">
+          <div class="rv-line-top">
+            <span class="rv-line-label">${esc(it.emoji || "")} ${esc(it.label)}</span>
+            <span class="rv-line-value">${fmt(v)}원</span>
+          </div>
+          <p class="rv-line-note">
+            <span class="rev-item-status ${cls}">${esc(it.status || "")}</span>
+            ${it.note ? `<span>${esc(it.note)}</span>` : ""}
+          </p>
+          ${panels}
+        </div>`;
+    };
+
+    const expRows = (c.expected || []).map(row).join("");
+    const noncashRows = (c.noncash || [])
+      .map(
+        (it) => `
+        <div class="rv-line">
+          <div class="rv-line-top">
+            <span class="rv-line-label">${esc(it.emoji || "")} ${esc(it.label)}</span>
+            <span class="rv-line-value">${fmt(Number(it.value) || 0)}원</span>
+          </div>
+          ${it.note ? `<p class="rv-line-note"><span>${esc(it.note)}</span></p>` : ""}
+        </div>`
+      )
+      .join("");
+
+    presentSheet(`
+      <div class="sheet-head">
+        <span class="sheet-emoji cs-emoji" aria-hidden="true">💵</span>
+        <div>
+          <h3 id="sheet-title">현금화 가능 수익</h3>
+          <div class="sheet-sub">${esc(c.as_of || state.data?.live || "")} 기준 · 실제로 현금·포인트·상품권으로 받을 수 있는 것</div>
+        </div>
+      </div>
+
+      <div class="rv-hero cs-hero">
+        <span class="rv-hero-label">현금화 가능 합계</span>
+        <div class="rv-hero-value">${fmt(c.total)}<small>원</small></div>
+        <p class="rv-hero-sub">바로 사용 ${fmt(Number(c.usable_total) || 0)}원 + 확정·지급 대기 ${fmt(Number(c.pending_total) || 0)}원</p>
+      </div>
+
+      <div class="rv-3up">
+        <div class="rv-cell"><span>바로 사용 가능</span><strong>${fmt(Number(c.usable_total) || 0)}<small>원</small></strong></div>
+        <div class="rv-cell"><span>확정·지급 대기</span><strong>${fmt(Number(c.pending_total) || 0)}<small>원</small></strong></div>
+        <button class="rv-cell is-noncash" type="button" data-cs-jump="noncash" aria-label="비현금성 항목으로 이동">
+          <span>비현금(제외) <i class="rv-cell-chev" aria-hidden="true">›</i></span>
+          <strong>${fmt(Number(c.noncash_total) || 0)}<small>원</small></strong>
+        </button>
+      </div>
+
+      <div class="rv-sec cs-trip">
+        <div class="rv-sec-head"><span>세시간전 출금 진행 <em>최소 ${fmt(Number(th.min_withdraw) || 0)}원</em></span><strong>${pct}%</strong></div>
+        <div class="cs-prog"><span style="width:${pct}%"></span></div>
+        <div class="cs-trip-grid">
+          <div><span>확정 · 출금 가능</span><strong>${fmt(Number(th.withdrawable) || 0)}원</strong></div>
+          <div><span>지급 대기</span><strong>${fmt(Number(th.pending) || 0)}원</strong></div>
+          <div><span>예상 · 합계 제외</span><strong>${fmt(Number(th.expected) || 0)}원</strong></div>
+        </div>
+        <p class="rv-sec-note">${Number(th.remaining) > 0 ? `출금까지 ${fmt(Number(th.remaining))}원 남음` : "출금 신청 가능"}${th.cycle ? ` · ${esc(th.cycle)}` : ""}</p>
+      </div>
+
+      <div class="rv-sec" data-cs-sec="usable">
+        <div class="rv-sec-head"><span>지금 사용 가능 <em>${usable.length}곳</em></span><strong>${fmt(Number(c.usable_total) || 0)}원</strong></div>
+        ${usable.map(row).join("")}
+      </div>
+
+      <div class="rv-sec" data-cs-sec="pending">
+        <div class="rv-sec-head"><span>확정·지급 대기 <em>${pending.length}건</em></span><strong>${fmt(Number(c.pending_total) || 0)}원</strong></div>
+        ${pending.map(row).join("")}
+      </div>
+
+      ${expRows ? `<div class="rv-sec" data-cs-sec="expected">
+        <div class="rv-sec-head"><span>예상 (합계 제외) <em>${(c.expected || []).length}건</em></span><strong>${fmt(Number(c.expected_total) || 0)}원</strong></div>
+        ${expRows}
+      </div>` : ""}
+
+      <div class="rv-sec cs-noncash" data-cs-sec="noncash">
+        <div class="rv-sec-head"><span>비현금성 (합계 제외) <em>${(c.noncash || []).length}건</em></span><strong>${fmt(Number(c.noncash_total) || 0)}원</strong></div>
+        <p class="rv-sec-note">식비·제공 내역, 응모 전용 포인트처럼 현금화할 수 없는 항목이에요.</p>
+        ${noncashRows}
+      </div>
+
+      <p class="rev-note">${esc(c.note || "")}</p>
+      <button class="rv-more" type="button" data-cs-rev="1">← 전체 누적 수익 상세 보기</button>
+      <div class="sheet-foot">status.json · ${esc(state.data?.live || "")}</div>
+    `);
+
+    const sheet = $("sheet");
+    sheet.querySelectorAll("[data-cs-rev]").forEach((el) => {
+      el.addEventListener("click", () => openRevenueSheet());
+    });
+    sheet.querySelectorAll("[data-cs-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const target = sheet.querySelector(`[data-cs-sec="${el.dataset.csJump}"]`);
+        if (target) scrollInsideSheet(target);
+      });
+    });
   }
 
   function scrollInsideSheet(el, flash) {
@@ -682,6 +873,7 @@
     t.addEventListener("click", () => switchView(t.dataset.view));
   });
   $("live").addEventListener("click", load);
+  $("cash-mini").addEventListener("click", () => openCashableSheet());
   $("meal-strip").addEventListener("click", () => openRevenueSheet({ focus: "meal" }));
   $("sheet-close").addEventListener("click", () => hideSheet(true));
   $("sheet-backdrop").addEventListener("click", () => hideSheet(true));

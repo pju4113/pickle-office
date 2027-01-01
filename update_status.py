@@ -73,6 +73,7 @@ def clean_text(value):
         s = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "", s)          # 이메일
         s = re.sub(r"https?://\S+", "", s)                      # URL
         s = re.sub(r"\b0\d{1,2}[- )]?\d{3,4}[- ]?\d{4}\b", "", s)  # 전화번호
+        s = re.sub(r"\(?0\d{1,2}-\*{2,4}-\d{4}\)?", "", s)            # 가린 전화번호(010-****-0000)
         s = re.sub(r"@[A-Za-z0-9_.]{2,}", "", s)                # @핸들
         s = re.sub(r"[\w-]+\.(?:tistory|blogspot|naver|github)\.(?:com|io)", "블로그", s)
         s = re.sub(r"\b\d{9,}\b", "", s)                        # 게시물 번호·긴 숫자
@@ -255,9 +256,14 @@ def live_balances() -> dict:
     out = {}
     ck = latest_section(read(SA / "🎁-매일-출석체크-및-포인트-적립" / "notes.md"))
     day = section_date(ck)
-    m = re.search(r"잔액\s*([\d,]+)\s*→\s*([\d,]+)\s*원", ck)
+    # 최신 회차는 잔액을 굵게(`잔액 **26,009원**`) 적는다 — 예전 형식(`잔액 8,971 → 9,009 원`)도 함께 읽는다.
+    m = re.search(r"잔액\s*\*\*([\d,]+)\s*원\*\*", ck)
     if m:
-        out["npay"] = (num(m.group(2)), day)
+        out["npay"] = (num(m.group(1)), day)
+    else:
+        m = re.search(r"잔액\s*([\d,]+)\s*→\s*([\d,]+)\s*원", ck)
+        if m:
+            out["npay"] = (num(m.group(2)), day)
     m = re.search(r"모두모여체험단[^\n]{0,80}?([\d,]+)\s*→\s*([\d,]+)\s*P", ck)
     if m:
         out["momoyeo"] = (num(m.group(2)), day)
@@ -341,7 +347,14 @@ def income_block(today: date) -> dict:
         it = dict(raw)
         src = live.get(it.get("live") or "")
         if src and src[0] is not None:
-            it["amount"] = src[0]
+            val = src[0]
+            if it.get("live") == "npay":
+                # 네이버페이 잔액에는 클립 보상 입금분(clip-*)이 이미 들어 있다. 그 입금분은
+                # 원장에 별도 항목으로도 있어 이중 합산되지 않게 빼고 반영한다.
+                ex = num(pick(r"입금분\s*([\d,]+)\s*원\s*제외", it.get("detail", "")))
+                if ex:
+                    val = max(0, val - ex)
+            it["amount"] = val
             it["as_of"] = src[1] or it.get("as_of")
         items.append(it)
 
@@ -406,6 +419,288 @@ def income_block(today: date) -> dict:
         "base_total": base_total,
         "base_month": base_month,
         "meal": meals,
+    }
+
+
+def match_platform(it: dict) -> str:
+    """수익 원장 항목을 플랫폼 버킷 id로 분류한다."""
+    iid = it.get("id", "")
+    lbl = it.get("label", "")
+    kind = it.get("kind", "")
+    if kind == "meal":
+        pf = it.get("platform", "")
+        return "reviewnote" if "리뷰노트" in pf else "dinnerqueen"
+    if iid.startswith("adpost") or "애드포스트" in lbl:
+        return "naver_adpost"
+    if iid.startswith("threehours") or "세시간전" in lbl:
+        return "three_hours"
+    if iid.startswith("clip") or "클립" in lbl:
+        return "naver_clip"
+    if iid.startswith("coupang") or "쿠팡" in lbl:
+        return "coupang_partners"
+    if iid.startswith("lifezip") or "라이프집" in lbl:
+        return "lifezip"
+    if iid.startswith("reviewnote") or "리뷰노트" in lbl:
+        return "reviewnote"
+    if iid.startswith("survey") or iid.startswith("tpanel") or "설문" in lbl or "티패널" in lbl:
+        return "survey_panels"
+    if iid.startswith("npay") or "네이버페이" in lbl:
+        return "npay"
+    if iid.startswith("momoyeo") or "모두모여" in lbl:
+        return "momoyeo"
+    return "etc_voucher"
+
+
+SURVEY_NOTES = SA / "📋-설문조사-14개-패널-매일-점검" / "notes.md"
+THREEHOURS_NOTES = SA / "🎁-세시간전-주간-제휴-및-프로모션" / "notes.md"
+
+
+def survey_panels() -> list[dict]:
+    """설문 점검 notes의 '14개 패널 보유 현황' 표에서 패널별 보유 포인트를 읽는다."""
+    sec = latest_section(read(SURVEY_NOTES))
+    out = []
+    for line in sec.splitlines():
+        m = re.match(r"\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|", line)
+        if not m:
+            continue
+        name, cur = m.group(2).strip(), m.group(3)
+        val = unit = None
+        mm = (re.search(r"→\s*\*\*([\d,]+)\s*(P|원|캐시)", cur)
+              or re.search(r"\*\*([\d,]+)\s*(P|원|캐시)\*\*", cur))
+        if mm:
+            val, unit = num(mm.group(1)), mm.group(2)
+        else:
+            mm = re.search(r"미확인\s*\([^)]*?([\d,]+)\s*(P|원|캐시)", cur)
+            if mm:
+                val, unit = num(mm.group(1)), mm.group(2)
+        if val is None:
+            continue
+        note = "최근 확인값" if any(k in cur for k in ("미확인", "미접속")) else ""
+        out.append({"name": clean_text(name), "value": val, "unit": unit, "note": note})
+    return out
+
+
+def threehours_progress() -> dict:
+    """세시간전 notes 최신 회차에서 최소 출금액과 신청·지급 주기를 읽는다."""
+    sec = latest_section(read(THREEHOURS_NOTES))
+    min_w = 50000
+    m = re.search(r"최소\s*(\d[\d,]*)\s*만\s*원", sec)
+    if m:
+        min_w = (num(m.group(1), 5) or 5) * 10000
+    else:
+        m = re.search(r"출금 문턱\s*([\d,]+)\s*원", sec)
+        if m:
+            min_w = num(m.group(1), 50000)
+    cycle = pick(r"최소\s*\d[\d,]*\s*만\s*원\s*미달\(([^)]*)\)", sec) or ""
+    return {"min_withdraw": min_w, "cycle": clean_text(cycle)}
+
+
+CASH_EMOJI = {
+    "npay": "💚", "survey": "📋", "momoyeo": "🍀", "lifezip": "🏠",
+    "naver_clip": "🎥", "naver_adpost": "📰", "three_hours": "🎁",
+    "etc_voucher": "🎉", "reviewnote": "📝", "coupang_partners": "🛒",
+}
+
+
+def cashable_block(income: dict) -> dict:
+    """실제 현금·포인트·상품권으로 바꿔 쓸 수 있는 몫만 따로 모은다.
+
+    - total = 지금 사용 가능한 잔액(usable) + 확정·지급 대기(pending)
+    - 세시간전 '예상'은 확정 전이라 합계와 따로(expected) 표시한다
+    - 식비(식당 체험단)·라이프집 미닛·Google 지도 리뷰 포인트는 비현금성(noncash)으로 분리한다
+    - total + expected_total + noncash_total 은 전체 누적 수익(income.total)과 같다
+    """
+    live = live_balances()
+    items = income.get("items") or []
+    by_id = {it.get("id"): it for it in items if it.get("id")}
+
+    def val(it):
+        return int(it.get("value") or 0)
+
+    usable, pending, expected, noncash = [], [], [], []
+
+    # 비현금성: 사용 전용 포인트 + 식비
+    for it in items:
+        if it.get("kind") == "usage":
+            noncash.append({
+                "id": it.get("id", ""),
+                "emoji": "🏠" if str(it.get("id", "")).startswith("lifezip") else "📍",
+                "label": it.get("label", ""), "value": val(it), "note": it.get("note", ""),
+            })
+    meal = income.get("meal") or {}
+    if meal.get("total"):
+        noncash.append({
+            "id": "meal", "emoji": "🍽️", "label": "식비(식당 체험단)", "value": int(meal["total"]),
+            "note": f"방문 완료 {meal.get('count', 0)}건 · 제공 식사권 금액(현금화 아님)",
+        })
+
+    # 네이버페이 잔액 — 클립 보상 입금분까지 포함한 실제 잔액. 원장의 npay-balance는 입금분을 뺀 값이라
+    # 잔액을 그대로 쓰고, 클립 항목(clip-*)은 입금 완료분을 건너뛴다(이중 합산 방지).
+    npay_item = by_id.get("npay-balance") or {}
+    clip_dep = num(pick(r"입금분\s*([\d,]+)\s*원\s*제외", npay_item.get("note", ""))) or 0
+    npay_live = live.get("npay")
+    if npay_live and npay_live[0] is not None:
+        npay_val, npay_day = npay_live[0], npay_live[1]
+    else:
+        npay_val, npay_day = val(npay_item) + clip_dep, None
+    if npay_val:
+        note = "현금처럼 사용"
+        if clip_dep:
+            note += f" · 클립 보상 입금분 {clip_dep:,}원 포함"
+        if npay_day:
+            note += f" · {npay_day[5:7]}/{npay_day[8:10]} 잔액"
+        usable.append({"id": "npay", "emoji": CASH_EMOJI["npay"], "label": "네이버페이 포인트",
+                       "value": npay_val, "status": "사용 가능", "status_key": "usable", "note": note})
+
+    # 설문 패널 14곳 (보유 포인트 + 티패널 상품권)
+    sv, tv = live.get("survey"), live.get("survey_voucher")
+    sv_pts = sv[0] if sv else val(by_id.get("survey-points") or {})
+    sv_voucher = tv[0] if tv else val(by_id.get("tpanel") or {})
+    sv_day = sv[1] if sv else None
+    if sv_pts or sv_voucher:
+        parts = []
+        if sv_pts:
+            parts.append(f"보유 포인트 {sv_pts:,}P")
+        if sv_voucher:
+            parts.append(f"티패널 상품권 {sv_voucher:,}원")
+        if sv_day:
+            parts.append(f"{sv_day[5:7]}/{sv_day[8:10]} 점검")
+        entry = {"id": "survey", "emoji": CASH_EMOJI["survey"], "label": "설문 패널 14곳",
+                 "value": sv_pts + sv_voucher, "status": "사용 가능", "status_key": "usable",
+                 "note": " · ".join(parts)}
+        panels = survey_panels()
+        if panels:
+            entry["panels"] = panels
+        usable.append(entry)
+
+    # 모두모여 포인트(출석 적립)
+    mm = live.get("momoyeo")
+    if mm and mm[0] is not None:
+        mm_val, mm_day = mm[0], mm[1]
+    else:
+        mm_val = sum(val(it) for it in items if str(it.get("id", "")).startswith("momoyeo"))
+        mm_day = None
+    if mm_val:
+        usable.append({"id": "momoyeo", "emoji": CASH_EMOJI["momoyeo"], "label": "모두모여 포인트",
+                       "value": mm_val, "status": "사용 가능", "status_key": "usable",
+                       "note": "매일 출석 적립" + (f" · {mm_day[5:7]}/{mm_day[8:10]} 기준" if mm_day else "")})
+
+    # 나머지 원장 항목 — 세시간전/클립/애드포스트/라이프집/리뷰노트/쿠팡/기타
+    b = {"three_conf": [], "three_pend": [], "three_exp": [], "clip": [], "adpost": [],
+         "coupang": [], "reviewnote": [], "lifezip": [], "other": []}
+    for it in items:
+        if it.get("kind") in ("usage", "meal"):
+            continue
+        iid = str(it.get("id", ""))
+        if iid in ("npay-balance", "survey-points", "tpanel") or iid.startswith("momoyeo"):
+            continue
+        note = it.get("note", "")
+        if iid.startswith("clip") and re.search(r"(Npay|네이버페이)\s*입금", note):
+            continue  # 네이버페이 잔액에 이미 포함
+        if iid.startswith("threehours"):
+            if it.get("status") == INCOME_STATUS["expected"] or "예상" in it.get("label", ""):
+                b["three_exp"].append(it)
+            elif "확정' 전환 예정" in note or "확정 전" in note:
+                b["three_pend"].append(it)
+            else:
+                b["three_conf"].append(it)
+        elif iid.startswith("clip"):
+            b["clip"].append(it)
+        elif iid.startswith("adpost"):
+            b["adpost"].append(it)
+        elif iid.startswith("coupang"):
+            b["coupang"].append(it)
+        elif iid.startswith("reviewnote"):
+            b["reviewnote"].append(it)
+        elif iid.startswith("lifezip"):
+            b["lifezip"].append(it)
+        else:
+            b["other"].append(it)
+
+    # 세시간전 출금 진행도
+    prog = threehours_progress()
+    min_w = prog["min_withdraw"]
+    th_conf = sum(val(it) for it in b["three_conf"])
+    th_pend = sum(val(it) for it in b["three_pend"])
+    th_exp = sum(val(it) for it in b["three_exp"])
+    remaining = max(0, min_w - th_conf)
+    if th_conf:
+        pending.append({"id": "three_hours", "emoji": CASH_EMOJI["three_hours"], "label": "세시간전 확정 수익",
+                        "value": th_conf, "status": "출금 가능", "status_key": "pending",
+                        "note": (f"출금 가능 {th_conf:,}원" + (f" · 최소 출금 {min_w:,}원까지 {remaining:,}원 남음"
+                                                          if remaining else " · 출금 신청 가능"))})
+    if th_pend:
+        xdate = pick(r"(\d{4}-\d{2}-\d{2})\s*'확정'", " ".join(it.get("note", "") for it in b["three_pend"]))
+        pending.append({"id": "three_hours_pending", "emoji": CASH_EMOJI["three_hours"], "label": "세시간전 추첨 보상",
+                        "value": th_pend, "status": "지급 대기", "status_key": "pending",
+                        "note": "12월 크리스마스 프로모션 추첨 보상" + (f" · {xdate} 확정 전환 예정" if xdate else "")})
+    if th_exp:
+        expected.append({"id": "three_hours_expected", "emoji": CASH_EMOJI["three_hours"], "label": "세시간전 예상 수익",
+                         "value": th_exp, "status": "예상", "status_key": "expected",
+                         "note": "확정 전 예상 수익 · 세시간전 예상 수익 현황 기준"})
+
+    for it in b["lifezip"]:
+        pending.append({"id": it.get("id", "lifezip-prize"), "emoji": CASH_EMOJI["lifezip"],
+                        "label": it.get("label", ""), "value": val(it), "status": "지급 대기",
+                        "status_key": "pending", "note": it.get("note", "")})
+
+    if b["clip"]:
+        cval = sum(val(it) for it in b["clip"])
+        joined = " ".join(it.get("note", "") for it in b["clip"])
+        mm = re.search(r"(\d{4})-(\d{2})\s*말\s*일괄\s*지급", joined)
+        pay = f"{mm.group(1)}년 {int(mm.group(2))}월 말 지급" if mm else "지급 예정"
+        period = max((it.get("period") or "" for it in b["clip"]), default="")
+        mon = f"{int(period[5:7])}월 " if len(period) >= 7 and period[5:7].isdigit() else ""
+        pending.append({"id": "naver_clip", "emoji": CASH_EMOJI["naver_clip"],
+                        "label": f"네이버 클립 {mon}챌린지", "value": cval, "status": "지급 예정",
+                        "status_key": "pending", "note": f"{len(b['clip'])}건 완주 확정 · {pay}"})
+
+    if b["adpost"]:
+        pending.append({"id": "naver_adpost", "emoji": CASH_EMOJI["naver_adpost"], "label": "네이버 애드포스트",
+                        "value": sum(val(it) for it in b["adpost"]), "status": "확정",
+                        "status_key": "pending", "note": "지급 가능 잔액 · 정산 대기"})
+
+    if b["reviewnote"]:
+        pending.append({"id": "reviewnote", "emoji": CASH_EMOJI["reviewnote"],
+                        "label": b["reviewnote"][0].get("label", "리뷰노트"),
+                        "value": sum(val(it) for it in b["reviewnote"]), "status": "검수 대기",
+                        "status_key": "review", "note": b["reviewnote"][0].get("note", "")})
+
+    if b["coupang"]:
+        pending.append({"id": "coupang_partners", "emoji": CASH_EMOJI["coupang_partners"], "label": "쿠팡 파트너스",
+                        "value": sum(val(it) for it in b["coupang"]), "status": "확정",
+                        "status_key": "pending", "note": b["coupang"][0].get("note", "")})
+
+    for it in b["other"]:
+        st = "확정" if it.get("status") in (INCOME_STATUS["confirmed"], INCOME_STATUS["paid"]) else (it.get("status") or "확정")
+        pending.append({"id": it.get("id", ""), "emoji": CASH_EMOJI["etc_voucher"], "label": it.get("label", ""),
+                        "value": val(it), "status": st, "status_key": "pending", "note": it.get("note", "")})
+
+    usable.sort(key=lambda x: -x["value"])
+    pending.sort(key=lambda x: -x["value"])
+    usable_total = sum(x["value"] for x in usable)
+    pending_total = sum(x["value"] for x in pending)
+    expected_total = sum(x["value"] for x in expected)
+    noncash_total = sum(x["value"] for x in noncash)
+    pct = round(min(100.0, th_conf / min_w * 100.0), 1) if min_w else 0
+    return {
+        "total": usable_total + pending_total,
+        "usable_total": usable_total,
+        "pending_total": pending_total,
+        "expected_total": expected_total,
+        "noncash_total": noncash_total,
+        "as_of": income.get("as_of"),
+        "items": usable + pending,
+        "expected": expected,
+        "noncash": noncash,
+        "threehours": {
+            "confirmed": th_conf, "pending": th_pend, "expected": th_exp,
+            "withdrawable": th_conf, "min_withdraw": min_w, "remaining": remaining,
+            "progress_pct": pct, "cycle": prog.get("cycle", ""),
+        },
+        "note": ("현금·포인트·상품권으로 실제 바꿔 쓸 수 있는 항목만 모았어요. 1P=1원으로 환산하고 "
+                 "보유·확정·지급 대기까지 합계에 넣었어요. 세시간전 예상 수익은 확정 전이라 합계와 따로 "
+                 "표시했고, 식비(식당 체험단)·라이프집 미닛·Google 지도 리뷰 포인트는 현금화되지 않아 제외했어요."),
     }
 
 
@@ -545,6 +840,7 @@ def collect():
     today_revenue = rsum.get("today_revenue")
     income = income_block(today)
     month_revenue = income["month_total"]
+    cashable = cashable_block(income)
 
     # ---- 액션 전부
     actions = {}
@@ -740,38 +1036,9 @@ def collect():
             "note": it.get("note", ""),
         }
 
-    def _match_platform(it):
-        iid = it.get("id", "")
-        lbl = it.get("label", "")
-        kind = it.get("kind", "")
-        if kind == "meal":
-            pf = it.get("platform", "")
-            return "reviewnote" if "리뷰노트" in pf else "dinnerqueen"
-        if iid.startswith("adpost") or "애드포스트" in lbl:
-            return "naver_adpost"
-        if iid.startswith("threehours") or "세시간전" in lbl:
-            return "three_hours"
-        if iid.startswith("clip") or "클립" in lbl:
-            return "naver_clip"
-        if iid.startswith("coupang") or "쿠팡" in lbl:
-            return "coupang_partners"
-        if iid.startswith("lifezip") or "라이프집" in lbl:
-            return "lifezip"
-        if iid.startswith("reviewnote") or "리뷰노트" in lbl:
-            return "reviewnote"
-        if iid.startswith("survey") or iid.startswith("tpanel") or "설문" in lbl or "티패널" in lbl:
-            return "survey_panels"
-        if iid.startswith("npay") or "네이버페이" in lbl:
-            return "npay"
-        if iid.startswith("momoyeo") or "모두모여" in lbl:
-            return "momoyeo"
-        if iid.startswith("kyobo") or "교보" in lbl:
-            return "etc_voucher"
-        return "etc_voucher"
-
     plat_buckets = {}
     for it in income["items"]:
-        pid = _match_platform(it)
+        pid = match_platform(it)
         plat_buckets.setdefault(pid, []).append(it)
 
     PLATFORM_META = [
@@ -1039,6 +1306,7 @@ def collect():
             "groups": income["groups"],
             "items": income["items"],
             "platforms": platforms,
+            "cashable": cashable,
             "pending": platform_pending[:4],
             "note": clean_text(rev_note),
         },
